@@ -1,0 +1,175 @@
+/* The header, gallery, drawing tools and story use family.css for every role. */
+.messages { display:flex }
+.messages>button[aria-expanded=true] { color:var(--accent); background:var(--lavender); border-color:#c5b5f6 }
+.inbox { padding:17px; gap:10px }
+.inbox .icon { border-color:transparent }
+.notice strong { overflow-wrap:anywhere }
+.parent-nav { justify-content:flex-start; gap:7px; margin:0 0 25px; flex-wrap:wrap }
+.parent-nav button { gap:8px; padding:9px 16px; color:#5f5576 }
+.parent-nav button[aria-current=page] { color:#5b36ab; border-color:#d6c6fb; background:#e9e1ff }
+.parent-nav button svg { width:20px; height:20px; stroke-width:2.2 }
+.family-app .back-canvas { color:var(--accent); background:white; border:1px solid var(--line); font-size:.94rem }
+.parent-nav .back-canvas { margin-left:auto }
+.family-app .panel { box-shadow:0 4px 0 #e4dff2 }
+.family-app .gallery .tile:focus-within { outline:3px solid var(--accent); outline-offset:3px }
+.family-app .tile-art.castle,.theme-picture.castle { background:#ffebf2 }
+.family-app .tile-art.whale,.theme-picture.whale { background:#e2f2ff }
+.family-app .tile-art.rocket,.theme-picture.rocket { background:#ece7ff }
+.family-app .tile-art.home,.theme-picture.home { background:#e3f5e8 }
+
+.invitation-layout { display:grid; grid-template-columns:minmax(0,1.56fr) minmax(355px,1fr); align-items:start; gap:26px; margin-top:23px }
+.theme-picker { min-width:0 }
+.theme-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:15px }
+.theme-heading h2,.letter h2,.preferences h2 { gap:10px; font-size:1.24rem }
+.theme-heading button { background:white; color:var(--accent); font-size:.94rem }
+.story-grid-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:19px 17px }
+.family-app .story-choice {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr;
+  gap:0; justify-items:stretch; align-items:stretch; padding:0; text-align:left;
+  color:#382c55; border:0; border-radius:21px; overflow:hidden;
+  box-shadow:0 0 0 1px var(--line),0 4px 0 #e4dff2;
+}
+.story-choice .theme-picture { display:grid; place-items:center; height:clamp(138px,12.5vw,166px); padding:15px }
+.theme-picture img { width:100%; height:100%; min-height:0; object-fit:contain; transition:transform .18s ease }
+.story-choice[aria-pressed=true] .theme-picture img { transform:scale(1.05) }
+.story-choice .choice-body { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 8px; padding:15px 17px 17px; align-content:start; background:white }
+.choice-body strong { font-size:1.12rem }
+.choice-body small { grid-column:1/-1; font-weight:500; line-height:1.42 }
+.choice-mark {
+  display:grid; grid-area:1/2; place-items:center; align-self:center;
+  width:24px; height:24px; border:2px solid #dcd5ec; border-radius:50%;
+}
+.choice-mark svg { width:16px; height:16px }
+.family-app .story-choice[aria-pressed=true] { box-shadow:0 0 0 3px #8b65dd,0 6px 0 #d5c7f3 }
+.story-choice[aria-pressed=true] strong { color:var(--accent) }
+.story-choice[aria-pressed=true] .choice-mark { color:white; background:#7246cb; border-color:#7246cb }
+.story-choice:enabled:hover .choice-body { background:#faf8ff }
+.story-choice:focus-visible { outline-offset:6px }
+.letter { position:relative; gap:20px; padding:24px }
+.letter::before {
+  content:''; pointer-events:none; position:absolute; width:70px; height:20px; transform:rotate(25deg); top:2px; right:-8px;
+  background:repeating-linear-gradient(90deg,#ffdf81da 0 8px,#ffe9a8da 8px 13px);
+}
+.letter h2 svg { width:30px; height:26px }
+.letter .flat { grid-template-columns:minmax(0,1fr); gap:16px }
+.letter label { gap:8px }
+.letter input,.letter textarea,.preferences input,.preferences select { font-weight:450 }
+.message-field { position:relative }
+.message-field textarea { padding-bottom:27px; min-height:100px; line-height:1.42 }
+.message-field>span { position:absolute; right:14px; bottom:9px; font-size:12px; color:var(--muted); font-weight:500; pointer-events:none }
+.letter .voice { grid-template-columns:auto minmax(0,1fr); gap:12px; align-items:center }
+.letter .voice:has(audio,.recording) { grid-template-columns:minmax(0,1fr) }
+.letter .voice :is(audio,.error) { grid-column:1/-1 }
+.letter .voice button:not(.recording) { color:var(--accent); background:#f5f1ff; border-color:#ded5f5 }
+.letter-tip { border:1px solid #f8e4ae; background:#fff6da; padding:14px; border-radius:16px }
+.letter-tip h3 { display:flex; gap:7px; align-items:center; color:#82500c; margin:0 0 5px; font-size:1rem }
+.letter-tip svg { width:20px; height:20px }
+.letter-tip p { font-size:.9rem; line-height:1.5; color:#5e4d30 }
+.family-app .letter .primary,.family-app .preferences .primary { justify-self:stretch; min-height:54px; font-size:1.06rem; gap:11px }
+.letter .primary svg { width:21px }
+
+.preferences { max-width:1000px }
+.page-intro p { margin:9px 0 22px; color:var(--muted) }
+.preferences .flat,.settings-grid { gap:20px }
+.settings-grid section,.preferences .privacy { gap:15px; padding:23px }
+.preferences h2 { margin-bottom:5px }
+.preferences h2 svg { flex:none }
+.preferences .check { flex-direction:row-reverse; justify-content:space-between; cursor:pointer }
+.check input {
+  cursor:pointer; position:relative; appearance:none; border:none; width:46px; height:27px;
+  background:#d8d4e4; border-radius:30px; flex:none; margin:0;
+}
+.check input::after {
+  content:''; position:absolute; width:21px; height:21px; background:white;
+  border-radius:50%; top:3px; left:3px; box-shadow:0 1px 3px #3220422b;
+}
+.check input:checked { background:var(--accent) }
+.check input:checked::after { left:22px }
+.check:has(:disabled) { color:var(--muted); cursor:default }
+.check input:disabled { opacity:.62; cursor:not-allowed }
+.preferences .privacy { background:white }
+.preferences .privacy .check { border-top:1px dashed #ddd7ea; padding-top:14px; margin:0 }
+.privacy p,.preferences small { font-size:14px; line-height:1.65; color:var(--muted) }
+.privacy .check+small { margin-top:-9px }
+.family-app .preferences .primary { justify-self:end; min-width:200px }
+.turn-picker { gap:15px }
+.review .turn-buttons button { padding:10px; gap:9px }
+.review .turn-buttons small { font-size:.76rem }
+.turn-buttons button>span { min-width:0 }
+.review .badge { white-space:normal; line-height:1.5 }
+.review .family-feedback>div { min-width:min(100%,160px) }
+.family-app .report .dimensions h2 { white-space:nowrap }
+.turn-picker label { min-width:0 }
+@media (max-width:980px) {
+  .invitation-layout { grid-template-columns:minmax(0,1fr) 338px; gap:18px }
+  .letter { padding:18px }
+  .story-grid-picker { gap:17px 13px }
+  .story-choice .choice-body { padding:13px }
+  .letter .voice { gap:9px }
+  .letter .voice small { font-size:.8rem }
+  .choice-body strong { font-size:1rem }
+}
+@media (max-width:850px) {
+  .invitation-layout { grid-template-columns:minmax(0,1fr); gap:25px }
+  .theme-picture img { max-height:130px }
+  .review-layout { grid-template-columns:minmax(0,1fr) }
+  .turn-buttons { display:flex; overflow:auto; padding:3px }
+  .turn-buttons button { flex:none }
+  .parent-nav { margin-bottom:17px }
+}
+@media (max-width:740px) {
+  .parent-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
+  .parent-nav button { padding:8px 0; gap:5px; font-size:.87rem }
+  .family-app .parent-nav button svg { display:block; width:18px; height:18px }
+  .parent-nav .back-canvas { grid-column:1/-1; justify-self:start; margin:4px 0 0; padding-inline:12px }
+  .theme-heading h2,.letter h2,.preferences h2 { font-size:1.1rem; gap:7px }
+  .theme-heading button { font-size:.85rem; padding:8px 10px }
+  .invitation-layout { margin-top:11px }
+  .story-choice .theme-picture { height:clamp(96px,25vw,136px); padding:11px }
+  .choice-body small { display:none }
+  .choice-mark { width:20px; height:20px }
+  .story-choice .choice-body { padding:12px 10px; gap:4px }
+  .choice-body strong { font-size:clamp(.85rem,3.8vw,1rem) }
+  .letter .voice { gap:12px }
+  .letter::before { width:51px; height:15px; right:-5px }
+  .settings-grid section,.preferences .privacy,.letter { padding:16px }
+  .family-app .preferences .primary { justify-self:stretch }
+  .gallery .section-title { align-items:center }
+  .gallery .back-canvas { font-size:.85rem; gap:5px; padding:7px 10px }
+  .gallery .section-title h1 { font-size:1.4rem }
+}
+@media (max-width:425px) {
+  .parent-nav button { flex-direction:column; padding:5px 0; font-size:.8rem }
+  .parent-nav .back-canvas { flex-direction:row }
+  .theme-heading h2 { font-size:1rem }
+  .theme-heading button { padding-inline:7px; gap:4px }
+  .letter .voice { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width:355px) {
+  .theme-heading h2 svg { display:none }
+  .theme-heading button { font-size:.8rem }
+  .choice-mark { width:17px; height:17px }
+  .story-choice .choice-body { padding:10px 7px }
+}
+@media (prefers-reduced-motion:reduce) { .theme-picture img { transition:none } }
+
+/* On a drawing, reserve the entire first row for the same tools in every role. */
+.kit .parent-nav {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px;
+  margin:0; border-top:1px dashed #d4caeb; padding-top:12px;
+}
+.kit .parent-nav button {
+  flex-direction:column; padding:7px 0; gap:6px; font-size:.8rem; color:#665087;
+}
+.kit .parent-nav button svg { width:21px; height:21px }
+.kit .parent-nav button:hover { background:#eee9fc }
+@media (min-width:851px) and (max-height:820px) {
+  .family-app main { padding-top:16px }
+  .parent-nav { margin-bottom:15px }
+  .invitation-layout { margin-top:16px }
+  .story-choice .theme-picture { height:clamp(124px,17vh,140px) }
+  .letter { gap:15px; padding:19px 22px }
+  .letter .flat { gap:12px }
+  .letter-tip { padding:12px }
+  .message-field textarea { height:98px; min-height:98px }
+}
