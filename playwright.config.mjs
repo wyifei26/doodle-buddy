@@ -10,6 +10,6 @@ export default defineConfig({
   grep: pages ? /Drafts, stickers, voice comments/ : undefined,
   webServer: pages ? {
     command: 'npm run build:pages && vite preview --base=/doodle-buddy/ --outDir=dist-pages --host=127.0.0.1 --port=43174 --strictPort', url,
-  } : { command: 'npm run build && npm start', url, env: { PORT: '43173', HOST: '127.0.0.1', OPENAI_API_KEY: '', DOODLE_DATA_DIR: mkdtempSync(join(tmpdir(), 'doodle-e2e-')) } },
+  } : { command: 'npm run build && npm start', url, env: { PORT: '43173', HOST: '127.0.0.1', OPENAI_API_KEY: '', DOODLE_PARENT_PASSWORD: 'isolated-test-family', DOODLE_DATA_DIR: mkdtempSync(join(tmpdir(), 'doodle-e2e-')) } },
   use: { baseURL: url, viewport: { width: 1280, height: 900 }, channel: process.env.DOODLE_BROWSER_CHANNEL || undefined, launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } },
 });

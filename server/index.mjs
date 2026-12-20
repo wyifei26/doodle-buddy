@@ -1,3 +1,4 @@
+import { createAccess } from './access.mjs';
 import { visibleWorks } from '../src/assessment.js';
 import { assessTurn } from './assessor.mjs';
 import { localGuide, toolAllowed } from '../src/localGuide.js';
@@ -6,7 +7,7 @@ import { createReadStream, existsSync, statSync, writeFileSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { artUrl, newId } from '../src/shared.js';
-import { approveObservation, parent, assetRef, createStore, allowInteraction, autosave, cheer, findWork, invite, isRole, mode, Problem, receipt, save, settings, text } from './store.mjs';
+import { approveObservation, parent, assetRef, createStore, allowInteraction, autosave, cheer, findWork, invite, mode, Problem, receipt, save, settings, text } from './store.mjs';
 import { components, onlineComponents, responseText } from './ai.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -16,6 +17,7 @@ const store = createStore(dataDirectory);
 const dev = process.argv.includes('--dev');
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || '127.0.0.1';
+const access = createAccess(dataDirectory, dev && ['127.0.0.1', 'localhost'].includes(host));
 const cloud = Boolean(process.env.OPENAI_API_KEY);
 const pending = new Map();
 const assessing = new Set();
@@ -48,8 +50,8 @@ async function body(req, max = 12 * 1024 * 1024) {
   return Buffer.concat(chunks);
 }
 
-async function payload(req) {
-  const bytes = await body(req);
+async function payload(req, max) {
+  const bytes = await body(req, max);
   try {
     const data = JSON.parse(bytes.toString());
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error();
@@ -57,10 +59,10 @@ async function payload(req) {
   } catch { throw new Problem(400, 'Invalid request.'); }
 }
 
-function delivery(res, path, type, range) {
+function delivery(res, path, type, range, cache = 'no-cache') {
   if (!existsSync(path) || !statSync(path).isFile()) throw new Problem(404, 'File not found.');
   const size = statSync(path).size;
-  const headers = { 'Content-Type': type, 'Content-Length': size, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes' };
+  const headers = { 'Content-Type': type, 'Content-Length': size, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cache, 'Accept-Ranges': 'bytes' };
   if (range) {
     const match = range.match(/^bytes=(\d*)-(\d*)$/);
     const start = match?.[1] ? Number(match[1]) : Math.max(0, size - Number(match?.[2]));
@@ -131,12 +133,16 @@ function generate(role, workId, data) {
   return promise;
 }
 
+function childSettings({ free, ai, limit, guidance, external }) {
+  return { free, ai, limit, guidance, external };
+}
+
 async function api(req, path) {
   const role = req.headers['x-doodle-role'];
-  if (typeof role !== 'string' || !isRole(role)) throw new Problem(400, 'Choose a family member.');
+  access.requireSession(req, role);
   if (req.method === 'GET' && path === '/api/family') {
     const { works, settings: preferences, notices } = store.state;
-    return { works: visibleWorks(works, role), assessing: role === 'child' ? [] : [...assessing], settings: preferences, notices: notices.filter(item => item.to === role), cloud };
+    return { works: visibleWorks(works, role), assessing: role === 'child' ? [] : [...assessing], settings: role === 'child' ? childSettings(preferences) : preferences, notices: notices.filter(item => item.to === role), cloud };
   }
   if (req.method !== 'POST') throw new Problem(404, 'Endpoint not found.');
   if (path === '/api/media') {
@@ -214,13 +220,24 @@ function watch(req, res, client) {
 
 const server = createServer(async (req, res) => {
   try {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     if ((path.startsWith('/api/') || path.startsWith('/media/')) && req.headers.origin) {
-      const origin = new URL(req.headers.origin);
+      let origin;
+      try { origin = new URL(req.headers.origin); }
+      catch { throw new Problem(403, 'Please use the same family page.'); }
       if (origin.host !== req.headers.host || !['http:', 'https:'].includes(origin.protocol)) throw new Problem(403, 'Please use the same family page.');
     }
+    if (/^\/api\/(session|login|logout|pair|unpair)$/.test(path)) {
+      const data = req.method === 'POST' ? await payload(req, 2048) : null;
+      return json(res, await access.handle(req, res, path, data));
+    }
     if (path === '/api/changes' && req.method === 'GET') {
-      return watch(req, res, new URL(req.url, 'http://localhost').searchParams.get('client'));
+      const params = new URL(req.url, 'http://localhost').searchParams;
+      access.stream(req, res, params.get('studio'));
+      return watch(req, res, params.get('client'));
     }
     if (path.startsWith('/api/')) {
       const result = await api(req, path);
@@ -232,13 +249,18 @@ const server = createServer(async (req, res) => {
       return json(res, result);
     }
     if (path.startsWith('/media/')) {
+      access.media(req);
       const id = path.match(/^\/media\/([\w-]+)$/)?.[1];
       const info = id && Object.hasOwn(store.state.assets, id) && store.state.assets[id];
       if (!info || req.method !== 'GET') throw new Problem(404, 'Media file not found.');
-      return delivery(res, store.media(id), info.type, req.headers.range);
+      return delivery(res, store.media(id), info.type, req.headers.range, 'private, no-store');
+    }
+    if (path === '/parent' || path === '/child') {
+      res.writeHead(308, { Location: path + '/' });
+      return res.end();
     }
     if (dev) return vite.middlewares(req, res, () => json(res, { error: 'Page not found.' }, 404));
-    const pathOnDisk = resolve(distribution, `.${path === '/' ? '/index.html' : path}`);
+    const pathOnDisk = resolve(distribution, '.' + (path.endsWith('/') ? path + 'index.html' : path));
     if (!pathOnDisk.startsWith(distribution + sep)) throw new Problem(404, 'Page not found.');
     return delivery(res, pathOnDisk, types[extname(pathOnDisk)] || 'application/octet-stream');
   } catch (error) {
@@ -248,6 +270,6 @@ const server = createServer(async (req, res) => {
 });
 if (dev) {
   const { createServer: createVite } = await import('vite');
-  vite = await createVite({ root, server: { middlewareMode: true, hmr: { server }, fs: { deny: ['.env', '.env.*', '**/.doodle-data/**', '**/server/**', '**/family.json', '**/.git/**', `${dataDirectory}/**`] } }, appType: 'spa' });
+  vite = await createVite({ root, server: { middlewareMode: true, hmr: { server }, fs: { deny: ['.env', '.env.*', '**/.doodle-data/**', '**/server/**', '**/family.json', '**/.git/**', `${dataDirectory}/**`] } }, appType: 'mpa' });
 }
 server.listen(port, host, () => console.log(`Doodle Buddy: http://${host}:${server.address().port}`));

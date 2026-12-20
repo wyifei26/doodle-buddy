@@ -173,3 +173,10 @@
   .letter-tip { padding:12px }
   .message-field textarea { height:98px; min-height:98px }
 }
+.kit .parent-nav:has(.pair) { grid-template-columns:repeat(4,minmax(0,1fr)) }
+@media(max-width:740px) {
+  .parent-nav:has(.pair) { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .parent-nav:has(.pair)>button:not(.back-canvas) { flex-direction:column; padding:6px 0; font-size:.8rem }
+}
+.parent-nav .pair button { flex-direction:row; padding:10px; font-size:1rem; border-color:var(--line) }
+.parent-nav .pair button.primary { color:white; background:var(--accent) }

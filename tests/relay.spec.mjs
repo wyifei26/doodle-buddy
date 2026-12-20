@@ -1,8 +1,68 @@
-import { expect, test } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { join } from 'node:path';
 
 const drawing = page => page.getByTestId('drawing');
-const selectRole = (page, role) => page.getByRole('button', { name: `Switch to ${role}`, exact: true }).click();
+const password = 'isolated-test-family';
+const pages = process.env.DOODLE_TEST_PAGES === '1';
+const test = base.extend({
+  // The test observer uses its own authenticated family sessions.
+  request: async ({ playwright, baseURL }, use) => {
+    const client = await playwright.request.newContext({ baseURL });
+    const login = await client.post('/api/login', { headers: { 'X-Doodle-Role': 'mom' }, data: { password } });
+    const { tab } = await login.json();
+    const headers = { 'X-Parent-Tab': tab, 'X-Doodle-Role': 'mom' };
+    const pair = await client.post('/api/pair', { headers, data: {} });
+    await client.post('/api/login', { headers: { 'X-Doodle-Role': 'child' }, data: { password: (await pair.json()).code } });
+    const observer = await playwright.request.newContext({ baseURL, storageState: await client.storageState(), extraHTTPHeaders: { 'X-Parent-Tab': tab } });
+    await client.dispose();
+    await use(observer);
+    await observer.dispose();
+  },
+});
+
+async function openParent(page) {
+  await page.goto('./parent/');
+  if (!pages) {
+    await page.getByLabel('Parent password').fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Start a drawing relay' })).toBeVisible();
+}
+
+async function pairChild(parent, child) {
+  let code;
+  if (!pages) {
+    await parent.getByRole('button', { name: 'Pair device' }).click();
+    await parent.getByRole('button', { name: 'Get pairing code' }).click();
+    const output = parent.locator('output');
+    await expect(output).toHaveText(/^\d{6}$/);
+    code = await output.innerText();
+    await parent.getByRole('button', { name: 'Close pairing' }).click();
+  }
+  await child.goto('./child/');
+  if (!pages) {
+    await child.getByLabel('Pairing code').fill(code);
+    await child.getByRole('button', { name: 'Start drawing' }).click();
+  }
+  await expect(child.getByRole('heading', { name: 'Pick a drawing' })).toBeVisible();
+  return code;
+}
+
+async function selectRole(page, role) {
+  if (role === 'Artist') {
+    if (!await page.context().cookies().then(items => items.some(item => item.name === 'doodle_child'))) {
+      await pairChild(page, page);
+    } else await page.goto('./child/');
+  } else {
+    if (!page.url().includes('/parent/')) {
+      await page.goto('./parent/');
+      await page.getByLabel('Parent password').fill(password);
+      await page.getByRole('button', { name: 'Sign in' }).click();
+    }
+    await page.getByRole('button', { name: `Switch to ${role}`, exact: true }).click();
+  }
+  await expect(page.locator('.family-app')).toHaveAttribute('data-role', role === 'Artist' ? 'child' : role.toLowerCase());
+}
 const audio = page => page.getByRole('main').locator('audio');
 const family = async (request, role) => (await request.get('/api/family', { headers: { 'X-Doodle-Role': role } })).json();
 
@@ -44,12 +104,12 @@ async function snapshot(page, name) {
   }
 }
 
-test('A family passes one drawing back and forth in the same tab', async ({ page, request }) => {
+test('A family passes one drawing back and forth between independent studio URLs', async ({ page, request }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') pageErrors.push(message.text()); });
-  await page.goto('/');
-  const entry = page.url();
+  await openParent(page);
+  await expect(page).toHaveURL(/\/parent\/$/);
   await expect(page).toHaveTitle(/Doodle Buddy/);
   await expect(page.getByRole('heading', { name: 'Start a drawing relay' })).toBeVisible();
   await snapshot(page, 'desktop-invite');
@@ -138,7 +198,7 @@ test('A family passes one drawing back and forth in the same tab', async ({ page
   await expect(page.getByText('Already saved. No new changes.')).toBeVisible();
   await page.reload();
   await expect(drawing(page).getByAltText('Dragon')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Switch to Artist' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Switch to/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Gallery' }).click();
   const tile = page.getByRole('button', { name: /Magic Castle/ });
   await expect(tile.locator('img')).toHaveAttribute('src', latest.preview);
@@ -152,7 +212,7 @@ test('A family passes one drawing back and forth in the same tab', async ({ page
   await page.setViewportSize({ width: 810, height: 1080 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(810);
   await snapshot(page, 'tablet-relay');
-  expect(page.url()).toBe(entry);
+  await expect(page).toHaveURL(/\/child\/$/);
   expect(page.context().pages()).toHaveLength(1);
   expect(pageErrors).toEqual([]);
 });
@@ -161,14 +221,14 @@ test('Permissions, persistence and microphone errors', async ({ page, request })
   await page.addInitScript(() => {
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) });
   });
-  await page.goto('/');
+  await openParent(page);
   await selectRole(page, 'Dad');
   await page.getByRole('button', { name: 'Custom theme' }).click();
   await page.getByLabel('Activity name').fill('Riverside Star');
   await page.getByRole('button', { name: 'Record a note' }).click();
   await expect(page.getByText(/Microphone access denied/)).toBeVisible();
   await page.getByRole('button', { name: 'Send invitation' }).click();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Allow free drawing').uncheck();
   await page.getByLabel('AI hints').selectOption('off');
   await page.getByLabel('Sticker requests per drawing').fill('1');
@@ -201,12 +261,11 @@ test('Permissions, persistence and microphone errors', async ({ page, request })
   const blocked = await request.post(`/api/works/${id}/generate`, { headers: { 'X-Doodle-Role': 'child' }, data: { key: 'over-quota', idea: 'Dragon' } });
   expect(blocked.status()).toBe(403);
   await selectRole(page, 'Dad');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Allow AI stickers').uncheck();
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Family settings saved.')).toBeVisible();
   await selectRole(page, 'Artist');
-  await page.getByRole('button', { name: /Riverside Star/ }).click();
   await expect(page.getByRole('button', { name: 'AI stickers' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Free draw' })).toBeDisabled();
   await expect(drawing(page).getByAltText('Star')).toBeVisible();
@@ -221,10 +280,12 @@ test('Permissions, persistence and microphone errors', async ({ page, request })
 test('Only parents can review each turn and see the sources of ideas', async ({ page, request }) => {
   const headers = { 'X-Doodle-Role': 'mom' };
   await request.post('/api/settings', { headers, data: { free: true, ai: true, limit: 3, guidance: 'gentle' } });
-  await page.goto('/');
+  await openParent(page);
   await page.getByRole('button', { name: /Ocean Quest/ }).click();
   await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(drawing(page)).toBeVisible();
   await selectRole(page, 'Artist');
+  await page.getByRole('button', { name: /Ocean Quest/ }).first().click();
   await page.getByRole('button', { name: 'Stickers · AI stickers' }).click();
   await page.getByRole('button', { name: 'Add Star' }).click();
   await expect(drawing(page).getByAltText('Star')).toBeVisible();
@@ -276,7 +337,7 @@ test('English captions, read-aloud and offline dictation on the child canvas', a
       }
     };
   });
-  await page.goto('/');
+  await openParent(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
   await selectRole(page, 'Artist');
   await page.getByRole('button', { name: /My First Drawing/ }).click();
@@ -293,7 +354,7 @@ test('English captions, read-aloud and offline dictation on the child canvas', a
 test('Shared gallery, messages and canvas controls keep their destinations across roles', async ({page, request}) => {
   await request.post('/api/settings', { headers: { 'X-Doodle-Role': 'mom' }, data: { free: true, ai: true, guidance: 'gentle' } });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await openParent(page);
   const button = name => page.getByRole('button', { name, exact: true });
   const canvas = page.getByRole('heading', { name: 'My First Drawing', exact: true });
   const tools = () => page.locator('.tools-three button, .drawing-extras button, .finish button').allTextContents();
@@ -309,6 +370,7 @@ test('Shared gallery, messages and canvas controls keep their destinations acros
   expect(labels).toEqual(['Brush','Eraser','Stickers','Help me','Tell a story','Save','Pass it on']);
   for (const role of ['Mom', 'Dad', 'Artist']) {
     await selectRole(page, role);
+    if (role === 'Mom') await page.getByRole('button', { name: /My First Drawing/ }).click();
     await expect(canvas).toBeVisible();
     expect(await tools()).toEqual(labels);
     expect(await drawing(page).boundingBox()).toEqual(paper);
@@ -325,7 +387,7 @@ test('Shared gallery, messages and canvas controls keep their destinations acros
   await selectRole(page, 'Mom');
   await button('Settings').click();
   await selectRole(page, 'Dad');
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await button('Back to canvas').click();
   await expect(canvas).toBeVisible();
   await line(page, 'touch');
@@ -340,16 +402,15 @@ test('Shared gallery, messages and canvas controls keep their destinations acros
   await button('Undo').click();
   await button('Turn review').click();
   await selectRole(page, 'Artist');
-  await expect(page.getByRole('heading', { name: 'Pick a drawing' })).toBeVisible();
+  await expect(canvas).toBeVisible();
   await expect(page.locator('.review')).toHaveCount(0);
 });
 
 test('Drafts, stickers, voice comments and study results update across tabs', async ({ page, context }) => {
   const kid = await context.newPage();
   const button = (tab, name) => tab.getByRole('button', { name, exact: true });
-  await page.goto('./');
-  await kid.goto('./');
-  await selectRole(kid, 'Artist');
+  await openParent(page);
+  await pairChild(page, kid);
   await page.getByLabel('Parent interaction').selectOption('together');
   await button(page, 'Send invitation').click();
   await expect(page.locator('.cheer-bar')).toBeVisible();
@@ -398,7 +459,7 @@ test('Drafts, stickers, voice comments and study results update across tabs', as
 });
 
 test('Transient autosave failure keeps the ink and stale drafts never overwrite newer edits', async ({ page, request }) => {
-  await page.goto('/');
+  await openParent(page);
   await page.getByRole('button', { name: 'Send invitation' }).click();
   const { id } = (await family(request, 'mom')).works[0];
   await page.route('**/draft', route => route.fulfill({ status: 503, json: { error: 'Network busy' } }), { times: 1 });
@@ -419,4 +480,53 @@ test('Transient autosave failure keeps the ink and stale drafts never overwrite 
   await expect(page.getByRole('button', { name: 'Download my drawing' })).toBeVisible();
   await expect(drawing(page).locator('canvas')).toHaveCount(1);
   expect((await family(request, 'mom')).works.find(w => w.id === id).draft.layers).toEqual([]);
+});
+
+test('Separate devices require pairing and a child cannot unlock parent tools', async ({ browser, page }) => {
+  const kid = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const artist = { 'X-Doodle-Role': 'child' };
+  const mom = { 'X-Doodle-Role': 'mom' };
+  const client = kid.request;
+  try {
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: /I’m an artist/ })).toHaveAttribute('href', './child/');
+    await page.getByRole('link', { name: /I’m a parent/ }).click();
+    await expect(page).toHaveTitle(/Parent Studio/);
+    await page.getByLabel('Parent password').fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    expect((await client.get('/api/family', { headers: mom })).status()).toBe(401);
+    expect((await client.get('/api/changes?studio=child')).status()).toBe(401);
+    expect((await client.get('/media/unknown')).status()).toBe(401);
+    const code = await pairChild(page, kid);
+    await expect(kid).toHaveTitle(/Artist Studio/);
+    expect((await client.post('/api/login', { headers: artist, data: { password: code } })).status()).toBe(401);
+    expect((await client.get('/api/family', { headers: mom })).status()).toBe(401);
+    expect((await client.post('/api/pair', { headers: artist, data: {} })).status()).toBe(403);
+    expect((await client.post('/api/settings', { headers: artist, data: { ai: false } })).status()).toBe(403);
+    expect((await client.post('/api/invite', { headers: mom, data: {} })).status()).toBe(401);
+    expect((await family(client, 'child')).settings).not.toHaveProperty('interest');
+    await page.getByRole('button', { name: /Space Trip/ }).click();
+    await page.getByRole('button', { name: 'Send invitation' }).click();
+    await kid.getByRole('button', { name: /Space Trip/ }).first().click();
+    await line(kid, 'touch');
+    await expect(kid.locator('.sync')).toContainText('Autosaved');
+    await kid.reload();
+    await expect(drawing(kid)).toBeVisible();
+    await kid.goto('/parent');
+    await expect(kid.getByLabel('Parent password')).toBeVisible();
+    await expect(kid.locator('.parent-nav')).toHaveCount(0);
+    await kid.goto('/child');
+    await expect(drawing(kid)).toBeVisible();
+    await page.getByRole('button', { name: 'Pair device' }).click();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Disconnect all artist devices' }).click();
+    await expect(kid.getByLabel('Pairing code')).toBeVisible();
+    expect((await client.get('/api/family', { headers: artist })).status()).toBe(401);
+    await page.getByRole('button', { name: 'Close pairing' }).click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('link', { name: /I’m a parent/ })).toBeVisible();
+    await page.goto('/parent/');
+    await expect(page.getByLabel('Parent password')).toBeVisible();
+  } finally { await kid.close(); }
 });

@@ -1,33 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
-import { createRoot } from 'react-dom/client';
-import { ArrowLeft, Bell, ChevronRight, Images, Palette, PencilLine, Plus, ScanEye, Settings, ShieldCheck, UserRound, X } from 'lucide-react';
-import { api, watchFamily } from './api.js';
+import { ArrowLeft, Bell, ChevronRight, Images, LogOut, PencilLine, Plus, ScanEye, Settings, X } from 'lucide-react';
+import { api, pages, watchFamily } from './api.js';
 import { makePreview } from './canvas.js';
 import { Studio } from './Studio.jsx';
 import { artUrl, avatars, roles } from './shared.js';
-import { Invite } from './Invite.jsx';
-import { Review } from './Review.jsx';
 import './style.css';
 import './family.css';
 import './parent.css';
 import './studio.css';
 
-const key = 'doodle-buddy-view-v1';
-function screenForRole(role, screen) {
-  return role === 'child' && screen !== 'work' ? 'gallery' : screen;
-}
-function restored() {
+function restored(key, child) {
   try {
     const view = JSON.parse(sessionStorage.getItem(key));
-    if (view && Object.hasOwn(roles, view.role) && ['invite', 'gallery', 'work', 'settings', 'review'].includes(view.screen)) {
-      return { ...view, screen: screenForRole(view.role, view.screen) };
+    const screens = child ? ['gallery', 'work'] : ['invite', 'gallery', 'work', 'settings', 'review'];
+    if (screens.includes(view?.screen)) {
+      return { ...view, role: child ? 'child' : view.role === 'dad' ? 'dad' : 'mom' };
     }
   } catch {}
-  return { role: 'mom', screen: 'invite', id: null };
+  return { role: child ? 'child' : 'mom', screen: child ? 'gallery' : 'invite', id: null };
 }
 
-function App() {
-  const [view, setView] = useState(restored);
+export function Family({ studio, Invite, Review, Preferences, PairDevice }) {
+  const child = studio === 'child';
+  const key = 'doodle-view-v2:' + studio;
+  const [view, setView] = useState(() => restored(key, child));
   const [family, setFamily] = useState(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -39,7 +35,6 @@ function App() {
   const messages = useRef(null);
   const bell = useRef(null);
   const { role, screen, id } = view;
-  const child = role === 'child';
   const work = family?.works.find(item => item.id === id);
   const unread = family?.notices.filter(item => !item.read).length || 0;
 
@@ -66,11 +61,11 @@ function App() {
         }
       }
     }
-    const stop = watchFamily(refresh);
+    const stop = watchFamily(refresh, studio);
     refresh();
     return () => { canceled = true; clearTimeout(retry); stop(); };
-  }, [role]);
-  useEffect(() => { try { sessionStorage.setItem(key, JSON.stringify(view)); } catch {} }, [view]);
+  }, [role, studio]);
+  useEffect(() => { try { sessionStorage.setItem(key, JSON.stringify(view)); } catch {} }, [view, key]);
   useEffect(() => {
     if (!dirty) return;
     const warning = event => { event.preventDefault(); event.returnValue = ''; };
@@ -112,12 +107,24 @@ function App() {
     finally { setLock(false); }
   }
   async function changeRole(next) {
-    if (next === role || !await mayLeave()) return;
+    if (child || !['mom', 'dad'].includes(next) || next === role || !await mayLeave()) return;
     window.speechSynthesis?.cancel();
     setFamily(null); setError(''); setToast(''); setDirty(false); setInbox(false);
     window.scrollTo(0, 0);
-    const nextScreen = screenForRole(next, screen);
-    setView({ ...view, role: next, screen: nextScreen, turn: nextScreen === 'review' ? view.turn : null });
+    setView({ ...view, role: next });
+  }
+  async function leaveStudio() {
+    if (child && !pages && !window.confirm('Disconnect this device? You’ll need a new code to draw again.')) return;
+    if (!await mayLeave()) return;
+    setLock(true);
+    try {
+      if (!pages) await api(role, '/api/logout', {});
+      window.speechSynthesis?.cancel();
+      sessionStorage.removeItem(key);
+      if (!child) sessionStorage.removeItem('doodle-parent-tab');
+      setDirty(false);
+      location.replace(import.meta.env.BASE_URL);
+    } catch (problem) { setError(problem.message); setLock(false); }
   }
   async function navigate(screen, id = view.id, confirm = true, turn = null) {
     if (screen === view.screen && id === view.id) { setInbox(false); window.scrollTo(0, 0); return true; }
@@ -156,14 +163,16 @@ function App() {
       <Nav screen={screen} value="invite" icon={Plus} disabled={locked} onClick={navigate}>New activity</Nav>
       <Nav screen={screen} value="review" icon={ScanEye} disabled={locked} onClick={navigate}>Turn review</Nav>
       <Nav screen={screen} value="settings" icon={Settings} disabled={locked} onClick={navigate}>Settings</Nav>
+      {!pages && <PairDevice role={role} disabled={locked}/>}
       {work && (screen === 'invite' || screen === 'settings') && <BackToCanvas disabled={locked} onClick={() => open(work.id)}/>}
     </nav>
   );
 
   return <div className="family-app" data-role={role} data-screen={screen}>
     <header className="top"><div className="top-inner">
-      <div className="brand"><img className="buddy" src={artUrl('bunny')} alt=""/><div><strong>Doodle Buddy</strong><span>Family art studio</span></div></div>
-      <div className="switcher" aria-label="Switch family member">{Object.entries(roles).map(([value, label]) => <button key={value} type="button" aria-label={`Switch to ${label}`} aria-pressed={role === value} disabled={locked} onClick={() => changeRole(value)}><span aria-hidden="true">{avatars[value]}</span><span className="role-label">{label}</span></button>)}</div>
+      <div className="brand"><img className="buddy" src={artUrl('bunny')} alt=""/><div><strong>Doodle Buddy</strong><span>{child ? 'Artist studio' : 'Parent studio'}</span></div></div>
+      {child ? <strong className="artist-name"><span aria-hidden="true">{avatars.child}</span> Artist</strong> :
+        <div className="switcher" aria-label="Choose parent">{['mom', 'dad'].map(value => <button key={value} type="button" aria-label={`Switch to ${roles[value]}`} aria-pressed={role === value} disabled={locked} onClick={() => changeRole(value)}><span aria-hidden="true">{avatars[value]}</span><span className="role-label">{roles[value]}</span></button>)}</div>}
       <div className="notices">
         <button type="button" className="to-gallery" aria-label="Gallery" aria-current={screen === 'gallery' ? 'page' : undefined}
           disabled={locked} onClick={() => navigate('gallery')}><Images size={22}/><span>Gallery</span></button>
@@ -180,6 +189,8 @@ function App() {
             </button>)}
           </section>}
         </div>
+        <button className="exit" disabled={locked} onClick={leaveStudio} title={pages ? 'Home' : child ? 'Disconnect device' : 'Sign out'}
+          aria-label={pages ? 'Home' : child ? 'Disconnect device' : 'Sign out'}><LogOut size={20}/></button>
       </div>
     </div></header>
     <main>
@@ -202,46 +213,6 @@ function Nav({ screen, value, icon: Icon, disabled, onClick, children }) {
   return <button type="button" aria-current={screen === value ? 'page' : undefined} disabled={disabled} onClick={() => onClick(value)}><Icon size={17}/>{children}</button>;
 }
 
-function Preferences({ settings, role, cloud, onLock, onDirty, onSave }) {
-  const [form, setForm] = useState(settings);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  function change(field, value) { setForm({ ...form, [field]: value }); onDirty(true); }
-  async function submit(event) {
-    event.preventDefault();
-    setBusy(true); onLock(true); setError('');
-    try {
-      const value = await api(role, '/api/settings', form);
-      setForm(value); onDirty(false); onSave(value);
-    } catch (problem) { setError(problem.message); }
-    finally { setBusy(false); onLock(false); }
-  }
-  return <form className="preferences" onSubmit={submit}>
-    <div className="page-intro"><h1>Settings</h1><p>Choose tools and hints for your child. Everyone in the family shares these settings.</p></div>
-    <fieldset disabled={busy} className="flat">
-      <div className="settings-grid"><section className="panel"><h2><Palette/>Drawing tools and hints</h2>
-        <label className="check"><input type="checkbox" checked={form.free} onChange={event => change('free', event.target.checked)}/> Allow free drawing</label>
-        <label className="check"><input type="checkbox" checked={form.ai} onChange={event => change('ai', event.target.checked)}/> Allow AI stickers</label>
-        <label>AI hints<select value={form.guidance} onChange={event => change('guidance', event.target.value)}><option value="off">Off</option><option value="gentle">Gentle · One hint on request</option><option value="more">More · An extra step on request</option></select></label>
-        <label>Sticker requests per drawing<input required type="number" min="0" max="12" value={form.limit} onChange={event => change('limit', event.target.value === '' ? '' : Number(event.target.value))}/></label>
-        <small>Each successful request counts once, even for several stickers. Lowering the limit keeps the current count.</small>
-      </section><section className="panel"><h2><UserRound/>About your child</h2>
-        <label>Age in years<input required type="number" min="4" max="8" value={form.age} onChange={event => change('age', event.target.value === '' ? '' : Number(event.target.value))}/></label>
-        <label>Interests<input maxLength="60" value={form.interest} onChange={event => change('interest', event.target.value)}/></label>
-        <label>Time available (minutes)<input required type="number" min="5" max="45" value={form.minutes} onChange={event => change('minutes', event.target.value === '' ? '' : Number(event.target.value))}/></label>
-      </section></div>
-      <section className="privacy panel"><h2><ShieldCheck/>Microphone and privacy</h2><p>The microphone only turns on when you start recording or dictating. Drawings, history and voice notes stay on {import.meta.env.MODE === 'pages' ? 'this browser' : 'the computer running Doodle Buddy'}. Read-aloud uses a voice on this device.</p>
-        <label className="check"><input type="checkbox" disabled={!cloud} checked={cloud && form.external} onChange={event => change('external', event.target.checked)}/> Allow online AI tools</label>
-        <small>{cloud ? 'Hints and stickers send drawing ideas and basic canvas details to OpenAI. They exclude canvas images and family messages. Sending an idea recording for transcription requires a separate tap. Leave personal information out of ideas and recordings.' : 'No server key is configured. Hints and stickers work locally. Nothing is sent to online AI.'}</small>
-        <label className="check"><input type="checkbox" disabled={!cloud} checked={Boolean(cloud && form.assessOnline)} onChange={event => change('assessOnline', event.target.checked)}/> Allow online turn reviews separately</label>
-        <small>Reviews run locally by default. When enabled, each save sends the before and after images, theme, invitation, roles, current and past notes, layer changes, ideas, hints and sticker names to OpenAI. Recordings stay local. A parent must approve AI feedback before children see it. Turn this off to stop future requests.</small>
-      </section>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" className="primary">{busy ? 'Saving…' : 'Save settings'}</button>
-    </fieldset>
-  </form>;
-}
-
 function BackToCanvas({ disabled, onClick }) {
   return <button type="button" className="back-canvas" disabled={disabled} onClick={onClick}><ArrowLeft size={19}/>Back to canvas</button>;
 }
@@ -262,6 +233,10 @@ function Thumbnail({ work }) {
 }
 
 function Gallery({ role, family, current, onOpen }) {
+  const unread = new Map();
+  for (const notice of family.notices) {
+    if (!notice.read && !unread.has(notice.workId)) unread.set(notice.workId, roles[notice.actor]);
+  }
   return <section className="gallery">
     <div className="section-title">
       <h1>Pick a drawing</h1>
@@ -271,6 +246,7 @@ function Gallery({ role, family, current, onOpen }) {
       <button type="button" className="tile-open" onClick={() => onOpen(work.id)}>
         <div className={`tile-art ${work.art}`}>
           <Thumbnail work={work}/>
+          {unread.has(work.id) && <span className="tile-news">New from {unread.get(work.id)}</span>}
         </div>
         <div className="tile-copy">
           <div><h2>{work.title}</h2>{work.group && role !== 'child' && <small>{work.group === 'solo' ? 'Solo' : 'With parents'}</small>}<small className="sr-only">{[...new Set(work.events.map(event => roles[event.actor]))].join(', ')} · {work.events.length} {work.events.length === 1 ? 'entry' : 'entries'}</small></div>
@@ -280,5 +256,3 @@ function Gallery({ role, family, current, onOpen }) {
     </article>)}</div>
   </section>;
 }
-
-createRoot(document.querySelector('#root')).render(<App/>);

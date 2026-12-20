@@ -1,0 +1,40 @@
+.welcome,.entry { display:grid; align-content:center; min-height:100svh; padding-block:40px; color:#382c55 }
+.welcome { width:min(890px,calc(100% - 40px)); text-align:center; justify-items:center }
+.mascot { width:86px; transform:rotate(-8deg) }
+.welcome h1 { color:#493670; font-size:clamp(2.35rem,5.4vw,3.9rem); font-weight:880; letter-spacing:-.05em; margin:6px 0 10px }
+.welcome p { font-size:clamp(1rem,2vw,1.25rem); color:#625b78 }
+.doors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:26px; width:100%; margin:38px 0 24px }
+.doors a,.entry .panel { background:white; color:inherit; overflow:hidden; border-radius:24px; border:1px solid #ded8ef; box-shadow:0 5px 0 #e5def3,0 14px 30px #4936700b }
+.doors a { display:block; text-align:left; text-decoration:none }
+.doors a:hover,.doors a:focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+.story-art { display:block; aspect-ratio:2; background:url('./assets/storybook.webp') no-repeat; background-size:201% auto }
+.story-art.parent { background-position:100% 100% }
+.story-art.child { background-position:100% 0 }
+.door-label { display:grid; grid-template-columns:1fr auto; align-items:center; gap:5px 12px; padding:22px 25px 24px }
+.door-label strong { font-size:clamp(1.3rem,2.2vw,1.6rem); letter-spacing:-.03em }
+.door-label svg { color:var(--accent); grid-area:1/2/3; width:30px; height:30px }
+.door-label small { font-size:1rem }
+.entry { width:min(430px,calc(100% - 32px)); gap:18px }
+.entry>a { display:flex; align-items:center; justify-self:start; gap:8px; color:#5634ac; font-weight:700; text-decoration:none }
+.entry .panel { padding:0; gap:0 }
+.entry form { display:grid; padding:clamp(20px,4vw,30px); gap:18px }
+.entry p,.pair p { color:#5d5570 }
+.entry .error,.pair .error { color:#8d2e35 }
+.entry button,.entry input { min-height:50px }
+.pair { width:min(425px,calc(100% - 30px)); border:0; padding:22px; color:inherit; border-radius:22px; box-shadow:0 12px 40px #32235425 }
+.pair[open] { display:grid; gap:15px }
+.pair::backdrop { background:#30204666 }
+.pair strong { overflow-wrap:anywhere }
+.pair output { display:block; font-size:2rem; color:var(--accent); letter-spacing:.2em; font-weight:800 }
+.pair button.primary { color:white }
+.artist-name { justify-self:center; display:flex; align-items:center; gap:7px; color:var(--accent) }
+.artist-name span { font-size:1.45rem }
+.family-app .notices .exit { padding:7px; min-width:44px; color:var(--accent); background:transparent; border-color:transparent }
+@media(max-width:680px) {
+  .welcome { width:min(400px,calc(100% - 36px)); padding:25px 0 }
+  .mascot { width:60px }
+  .doors { grid-template-columns:1fr; gap:19px; margin-top:24px }
+  .door-label { padding:14px 17px }
+  .door-label small { font-size:.9rem }
+}
+@media(max-width:460px) { .welcome p span { display:block } }

@@ -255,3 +255,9 @@ footer { color:#797288 }
 .report-heading,.report-heading h2,.turn-picker,.turn-buttons,.turn-buttons button { min-width:0 }
 .report-heading h2,.turn-buttons button span { overflow-wrap:normal }
 .dimensions>div { align-items:start }
+.tile-art { position:relative }
+.tile-news { position:absolute; left:8px; top:8px; border-radius:10px; padding:5px 9px; background:#6440b4; color:white; font-size:.81rem }
+@media(max-width:550px) {
+  .tile-news { top:5px; left:5px; padding:3px 7px; font-size:.72rem }
+  .tile-art:has(.tile-news) img:not(.preview) { transform:translateY(12%); height:68% }
+}
