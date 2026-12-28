@@ -268,7 +268,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   const chooseLayer = layer => { setSelected(layer.id); if (changeable(layer)) setTab(layer.type === 'ink' ? 'free' : 'ai'); };
 
 
-  const board = (<Drawing layers={layers} mode={activeMode} selected={selected} style={style} locked={Boolean(busy || recording || !activeMode)} onSelect={setSelected} onActive={active => { setDragging(active); onLock(active); }} commitActive={stopping} onStroke={(id, stroke, ms) => {
+  const board = (<Drawing layers={layers} mode={activeMode} selected={selected} style={style} locked={Boolean(busy || recording || !activeMode)} onSelect={setSelected} onActive={active => { sync.setDrawing(active); setDragging(active); onLock(active); }} commitActive={stopping} onStroke={(id, stroke, ms) => {
           const layer = layers.find(item => item.id === id);
           if (layer.strokes.length >= 500) { setError('This layer is full. Add a brush layer.'); setLayers([...layers]); return; }
           sync.track({ kind: stroke.tool, color: stroke.color, ms });

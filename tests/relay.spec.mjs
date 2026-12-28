@@ -530,3 +530,57 @@ test('Separate devices require pairing and a child cannot unlock parent tools', 
     await expect(page.getByLabel('Parent password')).toBeVisible();
   } finally { await kid.close(); }
 });
+
+test('Autosave waits for pen-up and preserves a stroke across a delayed response', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (['error', 'warning'].includes(message.type())) errors.push(message.text()); });
+  await openParent(page);
+  await expect(page).toHaveTitle(/Doodle Buddy/);
+  await expect(page).toHaveURL(/\/parent\/$/);
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  const drafts = [];
+  const gate = Promise.withResolvers();
+  await page.route('**/draft', async route => {
+    drafts.push(route.request().postDataJSON());
+    if (drafts.length === 1) await gate.promise;
+    await route.continue();
+  });
+  await line(page);
+  const box = await drawing(page).boundingBox();
+  async function start(y) {
+    await page.mouse.move(box.x + box.width * .2, box.y + box.height * y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * .4, box.y + box.height * y);
+  }
+  await start(.5);
+  await page.waitForTimeout(1200);
+  expect(drafts).toHaveLength(0);
+  await page.mouse.up();
+  await expect.poll(() => drafts.length).toBe(1);
+  await start(.3);
+  const response = page.waitForResponse('**/draft');
+  gate.resolve();
+  await (await response).finished();
+  await page.waitForTimeout(150);
+  await expect(page.locator('.sync')).toHaveText('Saving…');
+  await page.mouse.move(box.x + box.width * .8, box.y + box.height * .3);
+  await page.mouse.up();
+  await expect(page.locator('.sync')).toHaveText('Autosaved');
+  const strokes = draft => draft.layers.flatMap(layer => layer.strokes || []);
+  expect(drafts.map(draft => strokes(draft).length)).toEqual([2, 3]);
+  const points = strokes(drafts[1])[2].points;
+  expect(points.at(-1)[0]).toBeGreaterThan(points[0][0] * 3);
+  await page.reload();
+  await expect(drawing(page)).toBeVisible();
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0);
+  // Both ends of the stroke that crossed the response survived a reload.
+  const ink = await drawing(page).locator('canvas').first().evaluate(canvas => {
+    const context = canvas.getContext('2d');
+    const row = context.getImageData(0, canvas.height * .3, canvas.width, 1).data;
+    return [.25, .75].map(x => row[Math.floor(canvas.width * x) * 4 + 3]);
+  });
+  expect(ink).toEqual([255, 255]);
+  await snapshot(page, 'autosave');
+  expect(errors).toEqual([]);
+});

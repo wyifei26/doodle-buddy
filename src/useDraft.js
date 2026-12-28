@@ -11,6 +11,8 @@ export function useDraft({ work, role, trace, traceOffset, locked, onUpdate, onR
   const latest = useRef(null);
   const writing = useRef(null);
   const timer = useRef(null);
+  const pendingSince = useRef(null);
+  const gesture = useRef(null);
   const actions = useRef([]);
   function track(action) {
     if (work.group && role === 'child') actions.current.push(action);
@@ -19,9 +21,36 @@ export function useDraft({ work, role, trace, traceOffset, locked, onUpdate, onR
   const [state, setState] = useState('idle');
   const [problem, setProblem] = useState(null);
 
-  function flush() {
+  function resetAutosave() {
     clearTimeout(timer.current);
     timer.current = null;
+    pendingSince.current = null;
+  }
+
+  function queueAutosave() {
+    clearTimeout(timer.current);
+    const now = performance.now();
+    pendingSince.current ??= now;
+    // Take a checkpoint between strokes even during long drawing sessions.
+    const delay = Math.min(900, Math.max(0, pendingSince.current + 5000 - now));
+    timer.current = setTimeout(() => flush().catch(() => {}), delay);
+  }
+
+  function setDrawing(active) {
+    if (active) {
+      gesture.current = {};
+      clearTimeout(timer.current);
+      timer.current = null;
+    } else {
+      gesture.current?.resume?.();
+      gesture.current = null;
+      // Also resume after a canceled stroke or an unmoved sticker.
+      if (pendingSince.current !== null) queueAutosave();
+    }
+  }
+
+  function flush() {
+    resetAutosave();
     if (writing.current) return writing.current;
     if (!latest.current) return Promise.resolve(base.current);
     setProblem(null);
@@ -34,6 +63,10 @@ export function useDraft({ work, role, trace, traceOffset, locked, onUpdate, onR
           const batch = actions.current.slice();
           const { revision, traceLength } = await api(role, '/api/works/' + work.id + '/draft', {
             ...snapshot, actions: batch, revision: previous.revision, traceOffset: traceOffset.current, trace: trace.current.filter(item => item.kind !== 'note'),
+          }).finally(() => {
+            // A request may finish after the next pointer-down. Keep both
+            // success and error UI changes out of the active gesture.
+            if (gesture.current) return new Promise(resolve => { gesture.current.resume = resolve; });
           });
           if (!mounted.current) return;
           actions.current.splice(0, batch.length);
@@ -42,10 +75,13 @@ export function useDraft({ work, role, trace, traceOffset, locked, onUpdate, onR
             ...(switched && { layers: previous.draft.layers, preview: null }) };
           onUpdate({ id: work.id, revision, draft: base.current.draft, layers: base.current.layers, preview: base.current.preview });
           if (latest.current === snapshot) latest.current = null;
+          // New edits have their own debounce unless an explicit flush is waiting.
+          if (timer.current !== null) return base.current;
         }
         setState('idle');
         return base.current;
       } catch (error) {
+        resetAutosave();
         setProblem(error);
         setState('error');
         throw error;
@@ -56,8 +92,7 @@ export function useDraft({ work, role, trace, traceOffset, locked, onUpdate, onR
 
   function schedule(layers) {
     if (!writing.current && !actions.current.length && layers === canvasLayers(base.current)) {
-      clearTimeout(timer.current);
-      timer.current = null;
+      resetAutosave();
       latest.current = null;
       setState('idle');
       setProblem(null);
@@ -66,8 +101,7 @@ export function useDraft({ work, role, trace, traceOffset, locked, onUpdate, onR
     latest.current = { layers, key: newId() };
     if (problem?.status === 409) return;
     setState('saving');
-    // Bound the wait even if the artist keeps making quick strokes.
-    if (!writing.current && !timer.current) timer.current = setTimeout(() => flush().catch(() => {}), 320);
+    queueAutosave();
   }
 
   function acknowledge(next) {
@@ -89,10 +123,12 @@ export function useDraft({ work, role, trace, traceOffset, locked, onUpdate, onR
     document.addEventListener('visibilitychange', hide);
     return () => {
       mounted.current = false;
-      clearTimeout(timer.current);
+      gesture.current?.resume?.();
+      gesture.current = null;
+      resetAutosave();
       document.removeEventListener('visibilitychange', hide);
     };
   }, []);
 
-  return { track, schedule, flush, acknowledge, state, problem };
+  return { track, setDrawing, schedule, flush, acknowledge, state, problem };
 }
