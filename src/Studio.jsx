@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { BookOpen, Check, Brush, Redo2, Star, Lightbulb, Mic, ScanEye, WandSparkles, ArrowDown, ArrowUp, Eraser, Eye, EyeOff, Layers, Pencil, Plus, Save, Send, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { Heart, Settings, History, BookOpen, Check, Brush, Redo2, Star, Lightbulb, Mic, ScanEye, WandSparkles, ArrowDown, ArrowUp, Eraser, Eye, EyeOff, Layers, Pencil, Plus, Save, Send, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { CheerBar, CheerHistory, PopUp } from './Cheers.jsx';
 import { canvasLayers, useDraft } from './useDraft.js';
 import { api } from './api.js';
@@ -14,7 +14,7 @@ const quick = [['bunny','Bunny'], ['star','Star'], ['whale','Whale with rainbow 
 const options = quick.map(item => item[1]).join(', ');
 
 export function Timeline({ work, child, onReview, locked }) {
-  return <section className="panel timeline"><h2><BookOpen size={22}/>Our story</h2><ol>{work.events.map(event => <li key={event.id}>
+  return <section className="panel timeline"><ol>{work.events.map(event => <li key={event.id}>
     <strong>{roles[event.actor]} · {eventNames[event.kind]}</strong>
     <time dateTime={event.at}>{new Date(event.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
     {event.note && <p>{event.note}</p>}
@@ -31,8 +31,7 @@ function controls(work, role, settings) {
 
 export function Studio({ beforeLeave, parentTools, onReview, work, role, settings, cloud, onLock, onDirty, onUpdate, onToast }) {
   const child = role === 'child';
-  const [storyOpen, setStoryOpen] = useState(false);
-  const [custom, setCustom] = useState(false);
+  const [panel, setPanel] = useState(null);
   const solo = work.group === 'solo';
   const watching = solo && !child;
   const trace = useRef([]);
@@ -198,7 +197,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
         generationAttempt.current = null;
         addStickers(result.stickers);
         setSource(result.source);
-        setCustom(false);
+        setPanel(null);
         onUpdate({ ...work, used: result.used });
       } catch (problem) { if (online) setFallback(true); throw problem; }
     });
@@ -257,7 +256,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
       setHistory([]); setNote(''); setVoice(null);
       trace.current = []; traceOffset.current = 0; draft.current = null;
       setIdea(''); setDetail(''); setQuestion(null); setHint(null); setSource(''); setIdeaVoice(null);
-      setStoryOpen(false); setCustom(false);
+      setPanel(null);
       onUpdate(latest, family.assessing);
       onToast(kind === 'reply' ? 'Sent back to your little artist.' : kind === 'request' || kind === 'share' ? 'Mom and Dad got your message!' : 'Drawing saved!');
     });
@@ -315,11 +314,12 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     }}/></label>
     <Voice blob={voice} onChange={setVoice} onLock={value => lock('reply', value)} label="Record story"/>
   </fieldset>;
-  const ask = activeMode && settings.guidance !== 'off' && <div className="ask">
-    <button type="button" disabled={locked} aria-label="Help me · Ask AI for a hint" onClick={() => guidance('hint')}><Lightbulb size={21}/>Help me</button>
-    {fallback && <button type="button" disabled={locked} onClick={() => guidance('hint', true)}>Get an offline hint</button>}
-    {hint && <Guide result={hint}/>}
-  </div>;
+  const ask = activeMode && settings.guidance !== 'off' &&
+    <button className="ask" disabled={locked} aria-label="Help me · Ask AI for a hint" onClick={() => {
+      setPanel('Drawing hint');
+      setHint(null);
+      guidance('hint');
+    }}><Lightbulb/>Help me</button>;
   const status = <>{busy && <p role="status">{busy}</p>}{error && <p role="alert" className="error">{error}</p>}</>;
   const saveButton = <button type="button" aria-label="Save drawing" disabled={locked} onClick={() => persist('save')}><Save size={21}/>Save</button>;
   const timeline = <Timeline locked={locked} work={work} child={child} onReview={onReview}/>;
@@ -336,7 +336,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     <div className="playroom">
       <section className="paper">
         <div className="paper-head">
-          <h1>{work.title}</h1>
+          <h1 title={work.title}>{work.title}</h1>
           {message?.note !== '' && <Speak compact text={message?.note || work.invitation}/>}
           <div className={'sync ' + sync.state} role="status">
             {sync.state === 'idle' && <Check/>}
@@ -347,15 +347,27 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
             <button aria-label="Redo" disabled={locked || !redo.length} onClick={() => undo(true)}><Redo2/><span>Redo</span></button>
           </div>}
         </div>
-        {sync.problem && <div className="error row" role="alert">{sync.problem.message}
+        {sync.problem && <div className="desk-alert error row" role="alert">{sync.problem.message}
           {sync.problem.status !== 409 && <button onClick={() => sync.flush().catch(() => {})}>Retry autosave</button>}
           <button onClick={downloadDraft}>Download my drawing</button>
           {sync.problem.status === 409 && <button onClick={() => location.reload()}>Reload latest</button>}
         </div>}
-        <div className="paper-edge">{board}{child && !solo && <PopUp work={work}/>}</div>
-        <div className="from-home"><span>{avatars[sender]} {roles[sender]}</span><p>{message ? message.note || 'Left you a voice note' : work.invitation}</p>{!child && !solo && <button className="jump-cheer" onClick={() => document.querySelector('.cheer-bar').scrollIntoView({ block: 'center' })}>Cheer</button>}</div>
-        <Recorded src={message?.voice}/>
-        {!solo && <CheerHistory work={work}/>}
+        <div className="canvas-space">
+          <div className="paper-edge">
+            {board}
+            {child && !solo && <PopUp work={work}/>}
+            {!watching && activeMode === 'free' && (!current?.visible || current.type !== 'ink') &&
+              <button className="resume-ink" disabled={locked} onClick={() => pickTool('pen')}><Pencil/>Keep drawing</button>}
+          </div>
+        </div>
+        <div className="desk-links">
+          <button disabled={locked} aria-label="Our story" onClick={() => setPanel('Our story')}>
+            <History/><strong>Our story</strong><span>{avatars[sender]} {message?.note || work.invitation}</span>
+          </button>
+          {!child && !solo && <button disabled={locked} onClick={() => setPanel('Cheer')}><Heart/>Cheer</button>}
+          {parentTools && <button disabled={locked} onClick={() => setPanel('Parent tools')}><Settings/>Parent tools</button>}
+          {child && !solo && <button className="share" aria-label="Show Mom and Dad · Share with parents" disabled={locked} onClick={() => persist('share')}><Send/>Show Mom and Dad</button>}
+        </div>
       </section>
       <aside className="kit">
         {watching ? <section className="panel"><h2>Solo drawing</h2><p>You can watch as your artist draws. Parent tools for drawing, comments and sharing are off for this activity.</p></section> : <>
@@ -372,32 +384,61 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
               <div className="paints">{colors.map(([color, label]) => <button key={color} aria-label={label} aria-pressed={style.color === color && style.tool === 'pen'} style={{ '--paint': color }} onClick={() => setStyle({ ...style, tool: 'pen', color })}><Check/></button>)}</div>
               <h2>Brush size</h2>
               <div className="nibs">{[[4,'Fine'],[8,'Medium'],[19,'Bold'],[38,'Extra bold']].map(([width, label]) => <button key={width} aria-label={label + ' brush tip'} aria-pressed={style.width === width} onClick={() => setStyle({ ...style, width })}><i style={{ width: width * .75 + 6 }}/></button>)}</div>
-              {(!current?.visible || current.type !== 'ink') && <button onClick={() => pickTool('pen')}><Pencil/>Keep drawing</button>}
             </>}
           </fieldset>
           {activeMode === 'ai' && <>
             <fieldset disabled={locked} className="flat">
               <div className="quick-stickers">{quick.map(([key, name]) => <button key={key} aria-label={'Add ' + name} disabled={!allowedGeneration} onClick={() => generate(true, name)}><img alt="" src={artUrl(key)}/></button>)}</div>
-              <div className="make-more"><small>{child ? `${permissions.remaining} left` : 'Pick a sticker'}</small><button aria-expanded={custom} onClick={() => setCustom(!custom)}><WandSparkles size={19}/>{custom ? 'Close' : 'Make my own'}</button></div>
+              <div className="make-more"><small>{child ? `${permissions.remaining} left` : 'Pick a sticker'}</small><button onClick={() => setPanel('Make stickers')}><WandSparkles size={19}/>Make my own</button></div>
               {transforms}
             </fieldset>
-            {custom && <><small>{online ? 'Online AI' : 'Local stickers'}</small>{maker}</>}
-            {!custom && source && <small role="status">{source} · Drag to move</small>}
+            {source && <small className="sticker-source" role="status">{source} · Drag to move</small>}
           </>}
-          <div className="drawing-extras">{ask}<button disabled={locked} aria-expanded={storyOpen} onClick={() => setStoryOpen(!storyOpen)}><BookOpen size={21}/>Tell a story</button></div>
-          {storyOpen && story}
-          {status}
+          <div className="drawing-extras">{ask}
+            <button disabled={locked} onClick={() => setPanel('Tell a story')}><BookOpen/>Tell a story{(note.trim() || voice) && <i aria-hidden="true"/>}</button>
+            <button disabled={locked} onClick={() => setPanel('Layers')}><Layers/>Layers</button>
+          </div>
         </section>
-        <details className="more-layers"><summary><Layers size={22}/>Layers</summary>{layerPanel}</details>
         <div className="finish">{saveButton}{!solo && <button disabled={locked} className="primary" aria-label={`Pass it on · ${recipient}`} title={recipient} onClick={() => persist(child ? 'request' : 'reply')}><Send size={23}/>Pass it on</button>}</div>
-        {child && !solo && <button className="share" aria-label="Show Mom and Dad · Share with parents" disabled={locked} onClick={() => persist('share')}><Send size={18}/>Show Mom and Dad</button>}
         </>}
-        {!child && !solo && <CheerBar {...{ work, role, locked, run, onUpdate, onToast }} recording={recording === 'cheer'} audio={comment} setAudio={setComment} onLock={value => lock('cheer', value)}/>}
-        {parentTools}
       </aside>
     </div>
-    {timeline}
+    {!panel && (busy || error) && <div className="desk-alert">{status}</div>}
+    {panel && <DeskPanel title={panel} locked={locked} onDone={() => setPanel(null)}>
+      {panel === 'Our story' && <>
+        <p>{avatars[sender]} {roles[sender]} · {message?.note || work.invitation}</p>
+        <Recorded src={message?.voice}/>
+        {!solo && <CheerHistory work={work}/>}
+        {timeline}
+      </>}
+      {panel === 'Parent tools' && parentTools}
+      {panel === 'Cheer' && <CheerBar {...{ work, role, locked, run, onUpdate, onToast }} recording={recording === 'cheer'} audio={comment} setAudio={setComment} onLock={value => lock('cheer', value)}/>}
+      {panel === 'Layers' && layerPanel}
+      {panel === 'Tell a story' && story}
+      {panel === 'Make stickers' && <><small>{online ? 'Online AI' : 'Local stickers'}</small>{maker}</>}
+      {panel === 'Drawing hint' && <>
+        {fallback && <button disabled={locked} onClick={() => guidance('hint', true)}>Get an offline hint</button>}
+        {hint && <Guide result={hint}/>}
+      </>}
+      {status}
+    </DeskPanel>}
   </>;
+}
+
+function DeskPanel({ title, locked, onDone, children }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const node = dialog.current;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return <dialog className="desk-panel" ref={dialog} aria-labelledby="desk-title"
+    onCancel={event => { event.preventDefault(); if (!locked) onDone(); }}>
+    <div className="section-title"><h2 id="desk-title">{title}</h2>
+      <button disabled={locked} onClick={onDone}><Check size={18}/>Done</button>
+    </div>
+    <div className="desk-content">{children}</div>
+  </dialog>;
 }
 
 function Guide({ result }) { return <div className="guide"><strong>Doodle Buddy AI · {result.source}</strong><p>{result.answer}</p><Speak compact text={result.answer}/></div>; }

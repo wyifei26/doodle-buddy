@@ -1,6 +1,8 @@
 import { expect, test as base } from '@playwright/test';
 import { join } from 'node:path';
 
+const deskButton = (page, name) => page.getByRole('button', { name, exact: true }).click();
+const done = page => deskButton(page, 'Done');
 const drawing = page => page.getByTestId('drawing');
 const password = 'isolated-test-family';
 const pages = process.env.DOODLE_TEST_PAGES === '1';
@@ -32,6 +34,7 @@ async function openParent(page) {
 async function pairChild(parent, child) {
   let code;
   if (!pages) {
+    if (await drawing(parent).isVisible()) await deskButton(parent, 'Parent tools');
     await parent.getByRole('button', { name: 'Pair device' }).click();
     await parent.getByRole('button', { name: 'Get pairing code' }).click();
     const output = parent.locator('output');
@@ -121,9 +124,11 @@ test('A family passes one drawing back and forth between independent studio URLs
   await selectRole(page, 'Artist');
   await page.getByRole('button', { name: /Messages, 1 unread/ }).click();
   await page.getByRole('button', { name: /Mom sent you a drawing invitation/ }).click();
+  await deskButton(page, 'Our story');
   const heard = audio(page).first();
   await expect.poll(() => heard.evaluate(node => node.readyState)).toBeGreaterThan(0);
   await heard.evaluate(async node => { await node.play(); node.pause(); });
+  await done(page);
   await expect(page.getByText(/Doodle Buddy AI · Offline/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Stickers · AI stickers', exact: true }).click();
   await page.getByRole('button', { name: 'Make my own' }).click();
@@ -150,8 +155,10 @@ test('A family passes one drawing back and forth between independent studio URLs
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('button', { name: 'Ask AI for a hint' }).click();
   await expect(page.getByText(/You made 1 stroke/)).toBeVisible();
+  await done(page);
   await page.getByRole('button', { name: 'Tell a story' }).click();
   await page.getByLabel('Story note').fill('The whale took me to the castle. Dad, draw a dragon!');
+  await done(page);
   await page.getByRole('button', { name: 'Ask a parent to draw' }).click();
   await expect(page.getByText('Mom and Dad got your message!')).toBeVisible();
   const child = (await family(request, 'child')).works.find(item => item.id === id);
@@ -169,12 +176,14 @@ test('A family passes one drawing back and forth between independent studio URLs
   await page.getByRole('button', { name: 'Stickers · AI stickers' }).click();
   await page.getByRole('button', { name: 'Add Dragon' }).click();
   await expect(drawing(page).getByAltText('Dragon')).toBeVisible();
-  await page.locator('.more-layers summary').click();
+  await deskButton(page, 'Layers');
   await page.getByRole('button', { name: 'Brush layer', exact: true }).first().click();
+  await done(page);
   await line(page);
   await page.getByRole('button', { name: 'Tell a story' }).click();
   await page.getByLabel('Story note').fill('My dragon guards the castle.');
   await record(page, 'Record story');
+  await done(page);
   await page.getByRole('button', { name: 'Send back to child' }).click();
   await expect(page.getByText('Sent back to your little artist.')).toBeVisible();
 
@@ -182,13 +191,16 @@ test('A family passes one drawing back and forth between independent studio URLs
   await page.getByRole('button', { name: /Messages, 1 unread/ }).click();
   await page.getByRole('button', { name: /Dad sent the drawing back/ }).click();
   await expect(drawing(page).getByAltText('Dragon')).toBeVisible();
+  await deskButton(page, 'Our story');
   await expect(page.locator('.timeline').getByText('My dragon guards the castle.')).toBeVisible();
   await expect.poll(() => audio(page).last().evaluate(node => node.readyState)).toBeGreaterThan(0);
   await audio(page).last().evaluate(async node => { await node.play(); node.pause(); });
+  await done(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await line(page, 'touch');
   await page.getByRole('button', { name: 'Tell a story' }).click();
   await page.getByLabel('Story note').fill('I drew a path home for the dragon.');
+  await done(page);
   await page.getByRole('button', { name: 'Save drawing' }).click();
   await expect(page.getByText('Drawing saved!')).toBeVisible();
   const latest = (await family(request, 'child')).works.find(item => item.id === id);
@@ -204,6 +216,7 @@ test('A family passes one drawing back and forth between independent studio URLs
   await expect(tile.locator('img')).toHaveAttribute('src', latest.preview);
   await expect(tile).toContainText('Mom, Artist, Dad');
   await tile.click();
+  await deskButton(page, 'Our story');
   await expect(page.getByText('I drew a path home for the dragon.')).toBeVisible();
   await page.locator('details').last().locator('summary').click();
   await expect(page.getByAltText('Artist’s drawing').last()).toBeVisible();
@@ -228,6 +241,7 @@ test('Permissions, persistence and microphone errors', async ({ page, request })
   await page.getByRole('button', { name: 'Record a note' }).click();
   await expect(page.getByText(/Microphone access denied/)).toBeVisible();
   await page.getByRole('button', { name: 'Send invitation' }).click();
+  await deskButton(page, 'Parent tools');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Allow free drawing').uncheck();
   await page.getByLabel('AI hints').selectOption('off');
@@ -248,11 +262,12 @@ test('Permissions, persistence and microphone errors', async ({ page, request })
   await page.getByRole('button', { name: 'Make stickers' }).click();
   await expect(page.getByRole('alert')).toContainText('Sticker request failed');
   await expect(page.getByLabel('My idea')).toHaveValue('Star');
-  await expect(page.getByText(/1 left/)).toBeVisible();
+  await expect(page.locator('.make-more')).toContainText('1 left');
   await page.getByRole('button', { name: 'Make stickers' }).click();
   await expect(page.getByText(/0 left/)).toBeVisible();
   await page.getByRole('button', { name: 'Make my own' }).click();
   await expect(page.getByRole('button', { name: 'Make stickers' })).toBeDisabled();
+  await done(page);
   await page.getByRole('button', { name: 'Save drawing' }).click();
   await expect(page.getByText('Drawing saved!')).toBeVisible();
   await page.reload();
@@ -290,12 +305,14 @@ test('Only parents can review each turn and see the sources of ideas', async ({ 
   await page.getByRole('button', { name: 'Add Star' }).click();
   await expect(drawing(page).getByAltText('Star')).toBeVisible();
   await page.getByRole('button', { name: 'Save drawing' }).click();
+  await deskButton(page, 'Our story');
   await expect(page.locator('.observation')).toContainText('added a star sticker');
   await expect(page.getByText('Turn review')).toHaveCount(0);
   const child = (await family(request, 'child')).works[0];
   expect(child.events.at(-1)).not.toHaveProperty('assessment');
   expect(child.events.at(-1)).not.toHaveProperty('trace');
   await selectRole(page, 'Dad');
+  await deskButton(page, 'Our story');
   await page.getByRole('button', { name: 'Review this turn' }).click();
   await expect(page.locator('.dimensions')).toContainText('Not applicable');
   await expect(page.locator('.dimensions')).toContainText('0 / 2');
@@ -304,7 +321,9 @@ test('Only parents can review each turn and see the sources of ideas', async ({ 
   await page.getByRole('button', { name: 'Back to canvas' }).click();
   await page.getByRole('button', { name: 'Tell a story' }).click();
   await page.getByLabel('Story note').fill('I turned the star into a lighthouse and used its light to help the fish find its way home.');
+  await done(page);
   await page.getByRole('button', { name: 'Send back to child' }).click();
+  await deskButton(page, 'Parent tools');
   await page.getByRole('button', { name: 'Turn review' }).click();
   await expect(page.locator('.dimensions strong')).toHaveText(['2 / 2','2 / 2','2 / 2']);
   await expect(page.locator('.comparison img')).toHaveCount(2);
@@ -367,7 +386,7 @@ test('Shared gallery, messages and canvas controls keep their destinations acros
   const labels = await tools();
   const paper = await drawing(page).boundingBox();
   const save = await button('Save drawing').boundingBox();
-  expect(labels).toEqual(['Brush','Eraser','Stickers','Help me','Tell a story','Save','Pass it on']);
+  expect(labels).toEqual(['Brush','Eraser','Stickers','Help me','Tell a story','Layers','Save','Pass it on']);
   for (const role of ['Mom', 'Dad', 'Artist']) {
     await selectRole(page, role);
     if (role === 'Mom') await page.getByRole('button', { name: /My First Drawing/ }).click();
@@ -375,7 +394,7 @@ test('Shared gallery, messages and canvas controls keep their destinations acros
     expect(await tools()).toEqual(labels);
     expect(await drawing(page).boundingBox()).toEqual(paper);
     expect(await button('Save drawing').boundingBox()).toEqual(save);
-    await expect(page.getByRole('navigation', { name: 'Parent tools' })).toHaveCount(role === 'Artist' ? 0 : 1);
+    await expect(page.getByRole('button', { name: 'Parent tools' })).toHaveCount(role === 'Artist' ? 0 : 1);
     await page.getByRole('button', { name: /^Messages/ }).click();
     await expect(button('Close messages')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -385,6 +404,7 @@ test('Shared gallery, messages and canvas controls keep their destinations acros
     await expect(canvas).toBeVisible();
   }
   await selectRole(page, 'Mom');
+  await deskButton(page, 'Parent tools');
   await button('Settings').click();
   await selectRole(page, 'Dad');
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
@@ -394,12 +414,16 @@ test('Shared gallery, messages and canvas controls keep their destinations acros
   // Ink flushes on navigation. An unsent story still needs confirmation.
   await button('Tell a story').click();
   await page.getByLabel('Story note').fill('Still writing');
+  await done(page);
   page.once('dialog', dialog => dialog.dismiss());
   await button('Gallery').click();
   await expect(canvas).toBeVisible();
   await expect(button('Undo')).toBeEnabled();
+  await button('Tell a story').click();
   await page.getByLabel('Story note').fill('');
+  await done(page);
   await button('Undo').click();
+  await deskButton(page, 'Parent tools');
   await button('Turn review').click();
   await selectRole(page, 'Artist');
   await expect(canvas).toBeVisible();
@@ -413,6 +437,7 @@ test('Drafts, stickers, voice comments and study results update across tabs', as
   await pairChild(page, kid);
   await page.getByLabel('Parent interaction').selectOption('together');
   await button(page, 'Send invitation').click();
+  await deskButton(page, 'Cheer');
   await expect(page.locator('.cheer-bar')).toBeVisible();
   await kid.getByRole('button', { name: /Magic Castle/ }).first().click();
   await line(kid);
@@ -431,12 +456,18 @@ test('Drafts, stickers, voice comments and study results update across tabs', as
   await expect(drawing(kid).locator('img')).toHaveCount(0);
   await record(page, 'Record voice comment');
   await button(page, 'Send voice comment').click();
+  await done(page);
+  await deskButton(kid, 'Our story');
   const voice = kid.locator('.cheer-log audio');
   await expect.poll(() => voice.evaluate(node => node.readyState)).toBeGreaterThan(0);
   await voice.evaluate(async node => { await node.play(); node.pause(); });
   await expect(kid.locator('.timeline li')).toHaveCount(1);
+  await done(kid);
   await button(kid, 'Save drawing').click();
+  await deskButton(page, 'Our story');
   await expect(page.locator('.timeline li')).toHaveCount(2);
+  await done(page);
+  await deskButton(page, 'Parent tools');
   await button(page, 'New activity').click();
   await page.getByLabel('Parent interaction').selectOption('solo');
   await button(page, 'Send invitation').click();
@@ -450,6 +481,7 @@ test('Drafts, stickers, voice comments and study results update across tabs', as
   await button(kid, 'Gallery').click();
   await button(kid, 'Back to canvas').click();
   await expect.poll(() => ink(kid)).toBe(true);
+  await deskButton(page, 'Parent tools');
   await button(page, 'Turn review').click();
   await page.locator('.study summary').click();
   await expect(page.locator('.study tr').filter({ hasText: 'Activities' }).locator('td')).toHaveText(['1','1']);
@@ -517,12 +549,14 @@ test('Separate devices require pairing and a child cannot unlock parent tools', 
     await expect(kid.locator('.parent-nav')).toHaveCount(0);
     await kid.goto('/child');
     await expect(drawing(kid)).toBeVisible();
+    await deskButton(page, 'Parent tools');
     await page.getByRole('button', { name: 'Pair device' }).click();
     page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Disconnect all artist devices' }).click();
     await expect(kid.getByLabel('Pairing code')).toBeVisible();
     expect((await client.get('/api/family', { headers: artist })).status()).toBe(401);
     await page.getByRole('button', { name: 'Close pairing' }).click();
+    await done(page);
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('link', { name: /I’m a parent/ })).toBeVisible();
@@ -583,4 +617,38 @@ test('Autosave waits for pen-up and preserves a stroke across a delayed response
   expect(ink).toEqual([255, 255]);
   await snapshot(page, 'autosave');
   expect(errors).toEqual([]);
+});
+
+test('Drawing and sticker tools fit the viewport without page scrolling', async ({ page }) => {
+  await openParent(page);
+  await deskButton(page, 'Send invitation');
+  await expect(drawing(page)).toBeVisible();
+  for (const role of ['Mom', 'Artist']) {
+    if (role === 'Artist') {
+      await selectRole(page, role);
+      await page.getByRole('button', { name: /Magic Castle/ }).first().click();
+    }
+    for (const mode of ['Brush', 'Stickers']) {
+      if (mode === 'Stickers') {
+        await deskButton(page, 'Stickers · AI stickers');
+        await deskButton(page, 'Add Star');
+        await expect(page.getByLabel('Sticker rotation')).toBeVisible();
+      }
+      for (const [width, height] of [[1440,900], [1280,720], [1024,768], [810,1080], [390,844], [375,667], [320,568], [844,390], [667,375], [568,320]]) {
+        await page.setViewportSize({ width, height });
+        const result = await page.evaluate(() => {
+          const root = document.documentElement;
+          const outside = [...document.querySelectorAll('.playroom button, .drawing, .transforms input')].filter(node => {
+            const rect = node.getBoundingClientRect();
+            return rect.top < 0 || rect.left < 0 || rect.bottom > innerHeight || rect.right > innerWidth;
+          });
+          return [root.scrollWidth, root.scrollHeight, outside.map(node => node.ariaLabel || node.textContent)];
+        });
+        expect(result, [role, mode, width, height].join(' ')).toEqual([width, height, []]);
+        const board = await drawing(page).boundingBox();
+        expect(board.width).toBeGreaterThan(170);
+        expect(board.width / board.height).toBeCloseTo(4 / 3, 2);
+      }
+    }
+  }
 });
