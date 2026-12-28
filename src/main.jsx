@@ -1,3 +1,5 @@
+import { DisplaySettings } from './DisplaySettings.jsx';
+import { useTranslation } from './display.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bell, ChevronRight, Images, LogOut, PencilLine, Plus, ScanEye, Settings, X } from 'lucide-react';
 import { api, pages, watchFamily } from './api.js';
@@ -21,6 +23,7 @@ function restored(key, child) {
 }
 
 export function Family({ studio, Invite, Review, Preferences, PairDevice }) {
+  const t = useTranslation();
   const child = studio === 'child';
   const key = 'doodle-view-v2:' + studio;
   const [view, setView] = useState(() => restored(key, child));
@@ -101,7 +104,7 @@ export function Family({ studio, Invite, Review, Preferences, PairDevice }) {
   async function mayLeave() {
     if (lock.current) return false;
     if (!dirty) return true;
-    if (!beforeLeave.current) return window.confirm('Leave without saving your changes?');
+    if (!beforeLeave.current) return window.confirm(t('Leave without saving your changes?'));
     setLock(true);
     try { return await beforeLeave.current(); }
     finally { setLock(false); }
@@ -114,7 +117,7 @@ export function Family({ studio, Invite, Review, Preferences, PairDevice }) {
     setView({ ...view, role: next });
   }
   async function leaveStudio() {
-    if (child && !pages && !window.confirm('Disconnect this device? You’ll need a new code to draw again.')) return;
+    if (child && !pages && !window.confirm(t('Disconnect this device? You’ll need a new code to draw again.'))) return;
     if (!await mayLeave()) return;
     setLock(true);
     try {
@@ -159,10 +162,10 @@ export function Family({ studio, Invite, Review, Preferences, PairDevice }) {
   }
 
   const parentTools = !child && (
-    <nav aria-label="Parent tools" className="parent-nav">
-      <Nav screen={screen} value="invite" icon={Plus} disabled={locked} onClick={navigate}>New activity</Nav>
-      <Nav screen={screen} value="review" icon={ScanEye} disabled={locked} onClick={navigate}>Turn review</Nav>
-      <Nav screen={screen} value="settings" icon={Settings} disabled={locked} onClick={navigate}>Settings</Nav>
+    <nav aria-label={t('Parent tools')} className="parent-nav">
+      <Nav screen={screen} value="invite" icon={Plus} disabled={locked} onClick={navigate}>{t('New activity')}</Nav>
+      <Nav screen={screen} value="review" icon={ScanEye} disabled={locked} onClick={navigate}>{t('Turn review')}</Nav>
+      <Nav screen={screen} value="settings" icon={Settings} disabled={locked} onClick={navigate}>{t('Settings')}</Nav>
       {!pages && <PairDevice role={role} disabled={locked}/>}
       {work && (screen === 'invite' || screen === 'settings') && <BackToCanvas disabled={locked} onClick={() => open(work.id)}/>}
     </nav>
@@ -170,39 +173,40 @@ export function Family({ studio, Invite, Review, Preferences, PairDevice }) {
 
   return <div className="family-app" data-role={role} data-screen={screen}>
     <header className="top"><div className="top-inner">
-      <div className="brand"><img className="buddy" src={artUrl('bunny')} alt=""/><div><strong>Doodle Buddy</strong><span>{child ? 'Artist studio' : 'Parent studio'}</span></div></div>
-      {child ? <strong className="artist-name"><span aria-hidden="true">{avatars.child}</span> Artist</strong> :
-        <div className="switcher" aria-label="Choose parent">{['mom', 'dad'].map(value => <button key={value} type="button" aria-label={`Switch to ${roles[value]}`} aria-pressed={role === value} disabled={locked} onClick={() => changeRole(value)}><span aria-hidden="true">{avatars[value]}</span><span className="role-label">{roles[value]}</span></button>)}</div>}
+      <div className="brand"><img className="buddy" src={artUrl('bunny')} alt=""/><div><strong>Doodle Buddy</strong><span>{child ? t('Artist studio') : t('Parent studio')}</span></div></div>
+      {child ? <strong className="artist-name"><span aria-hidden="true">{avatars.child}</span> {t('Artist')}</strong> :
+        <div className="switcher" aria-label={t('Choose parent')}>{['mom', 'dad'].map(value => <button key={value} type="button" aria-label={`${t('Switch to')} ${t(roles[value])}`} aria-pressed={role === value} disabled={locked} onClick={() => changeRole(value)}><span aria-hidden="true">{avatars[value]}</span><span className="role-label">{t(roles[value])}</span></button>)}</div>}
       <div className="notices">
-        <button type="button" className="to-gallery" aria-label="Gallery" aria-current={screen === 'gallery' ? 'page' : undefined}
-          disabled={locked} onClick={() => navigate('gallery')}><Images size={22}/><span>Gallery</span></button>
+        <button type="button" className="to-gallery" aria-label={t('Gallery')} aria-current={screen === 'gallery' ? 'page' : undefined}
+          disabled={locked} onClick={() => navigate('gallery')}><Images size={22}/><span>{t('Gallery')}</span></button>
         <div className="messages" ref={messages}>
-          <button type="button" ref={bell} aria-expanded={inbox} aria-label={`Messages${unread ? `, ${unread} unread` : ''}`}
+          <button type="button" ref={bell} aria-expanded={inbox} aria-label={`${t('Messages')}${unread ? t.zh ? `，${unread} 条未读` : `, ${unread} unread` : ''}`}
             disabled={locked || !family} onClick={() => setInbox(!inbox)}>
-            <Bell size={21}/><span>Messages</span>{unread > 0 && <b>{unread}</b>}
+            <Bell size={21}/><span>{t('Messages')}</span>{unread > 0 && <b>{unread}</b>}
           </button>
-          {inbox && family && <section className="inbox panel" aria-label="Messages">
-            <div className="section-title"><h2>Messages</h2><button className="icon" aria-label="Close messages" onClick={() => { setInbox(false); bell.current?.focus(); }}><X size={20}/></button></div>
-            {!family.notices.length && <p>No messages yet.</p>}
+          {inbox && family && <section className="inbox panel" aria-label={t('Messages')}>
+            <div className="section-title"><h2>{t('Messages')}</h2><button className="icon" aria-label={t('Close messages')} onClick={() => { setInbox(false); bell.current?.focus(); }}><X size={20}/></button></div>
+            {!family.notices.length && <p>{t('No messages yet.')}</p>}
             {family.notices.map(notice => <button type="button" key={notice.id} className="notice" onClick={() => open(notice.workId)}>
-              <span>{!notice.read && <i/>}<strong>{roles[notice.actor]} {noticeText[notice.type]}</strong><small>{notice.title}</small></span><ChevronRight size={17}/>
+              <span>{!notice.read && <i/>}<strong>{t(roles[notice.actor])} {t(noticeText[notice.type])}</strong><small>{t.preset(notice.title)}</small></span><ChevronRight size={17}/>
             </button>)}
           </section>}
         </div>
-        <button className="exit" disabled={locked} onClick={leaveStudio} title={pages ? 'Home' : child ? 'Disconnect device' : 'Sign out'}
-          aria-label={pages ? 'Home' : child ? 'Disconnect device' : 'Sign out'}><LogOut size={20}/></button>
+        <DisplaySettings compact/>
+        <button className="exit" disabled={locked} onClick={leaveStudio} title={pages ? t('Home') : child ? t('Disconnect device') : t('Sign out')}
+          aria-label={pages ? t('Home') : child ? t('Disconnect device') : t('Sign out')}><LogOut size={20}/></button>
       </div>
     </div></header>
     <main>
       {(screen !== 'work' || (family && !work)) && parentTools}
-      {error && <p className="error" role="alert">{error} {!family && <button type="button" onClick={() => location.reload()}>Reload</button>}</p>}
-      {!family && !error && <p role="status">Opening your family studio…</p>}
+      {error && <p className="error" role="alert">{t(error)} {!family && <button type="button" onClick={() => location.reload()}>{t('Reload')}</button>}</p>}
+      {!family && !error && <p role="status">{t('Opening your family studio…')}</p>}
       {family && screen === 'invite' && role !== 'child' && <Invite key={role} role={role} settings={family.settings} onLock={setLock} onDirty={setDirty} onPublish={publish}/>}
       {family && screen === 'review' && !child && <Review role={role} family={family} initial={id} turn={view.turn} onRefresh={setFamily} onOpen={open} onLock={setLock} onSelect={(id, turn) => setView({ ...view, id, turn })}/>}
       {family && screen === 'settings' && role !== 'child' && <Preferences settings={family.settings} cloud={family.cloud} role={role} onLock={setLock} onDirty={setDirty} onSave={settings => { setFamily(previous => ({ ...previous, settings })); setToast('Family settings saved.'); }}/ >}
       {family && (screen === 'gallery' || (screen === 'work' && !work)) && <Gallery role={role} family={family} current={work} onOpen={open}/>}
       {family && screen === 'work' && work && <Studio beforeLeave={beforeLeave} parentTools={parentTools} onReview={turn => navigate('review', work.id, true, turn)} key={`${role}:${work.id}`} work={work} role={role} cloud={family.cloud} settings={family.settings} onLock={setLock} onDirty={setDirty} onUpdate={updateWork} onToast={setToast}/>}
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && <div className="toast" role="status">{t(toast)}</div>}
     </main>
   </div>;
 }
@@ -214,10 +218,12 @@ function Nav({ screen, value, icon: Icon, disabled, onClick, children }) {
 }
 
 function BackToCanvas({ disabled, onClick }) {
-  return <button type="button" className="back-canvas" disabled={disabled} onClick={onClick}><ArrowLeft size={19}/>Back to canvas</button>;
+  const t = useTranslation();
+  return <button type="button" className="back-canvas" disabled={disabled} onClick={onClick}><ArrowLeft size={19}/>{t('Back to canvas')}</button>;
 }
 
 function Thumbnail({ work }) {
+  const t = useTranslation();
   const [preview, setPreview] = useState(null);
   useEffect(() => {
     let disposed = false;
@@ -229,28 +235,29 @@ function Thumbnail({ work }) {
   }, [work.draft]);
   const src = (work.draft && preview) || work.preview;
   return <img className={src ? 'preview' : ''} src={src || artUrl(work.art)}
-    alt={src || work.id === 'first-doodle' ? `Preview of ${work.title}` : ''}/>;
+    alt={src || work.id === 'first-doodle' ? `${t('Preview of')} ${t.preset(work.title)}` : ''}/>;
 }
 
 function Gallery({ role, family, current, onOpen }) {
+  const t = useTranslation();
   const unread = new Map();
   for (const notice of family.notices) {
-    if (!notice.read && !unread.has(notice.workId)) unread.set(notice.workId, roles[notice.actor]);
+    if (!notice.read && !unread.has(notice.workId)) unread.set(notice.workId, t(roles[notice.actor]));
   }
   return <section className="gallery">
     <div className="section-title">
-      <h1>Pick a drawing</h1>
+      <h1>{t('Pick a drawing')}</h1>
       {current && <BackToCanvas onClick={() => onOpen(current.id)}/>}
     </div>
     <div className="gallery-grid">{family.works.map(work => <article key={work.id} className="panel tile">
       <button type="button" className="tile-open" onClick={() => onOpen(work.id)}>
         <div className={`tile-art ${work.art}`}>
           <Thumbnail work={work}/>
-          {unread.has(work.id) && <span className="tile-news">New from {unread.get(work.id)}</span>}
+          {unread.has(work.id) && <span className="tile-news">{t('New from')} {t(unread.get(work.id))}</span>}
         </div>
         <div className="tile-copy">
-          <div><h2>{work.title}</h2>{work.group && role !== 'child' && <small>{work.group === 'solo' ? 'Solo' : 'With parents'}</small>}<small className="sr-only">{[...new Set(work.events.map(event => roles[event.actor]))].join(', ')} · {work.events.length} {work.events.length === 1 ? 'entry' : 'entries'}</small></div>
-          <span className="draw-link"><PencilLine size={19}/>Draw</span>
+          <div><h2>{t.preset(work.title)}</h2>{work.group && role !== 'child' && <small>{work.group === 'solo' ? t('Solo') : t('With parents')}</small>}<small className="sr-only">{[...new Set(work.events.map(event => t(roles[event.actor])))].join(', ')} · {work.events.length} {work.events.length === 1 ? t('entry') : t('entries')}</small></div>
+          <span className="draw-link"><PencilLine size={19}/>{t('Draw')}</span>
         </div>
       </button>
     </article>)}</div>

@@ -1,3 +1,4 @@
+import { useTranslation } from './display.js';
 import { memo, useLayoutEffect, useRef } from 'react';
 import { H, W } from './shared.js';
 import { paintInk, paintStroke } from './canvas.js';
@@ -13,6 +14,7 @@ const Ink = memo(function Ink({ layer, activeRef }) {
 });
 
 export function Drawing({ layers, selected, mode, style, locked, onSelect, onStroke, onMove, onActive, commitActive }) {
+  const t = useTranslation();
   const board = useRef(null);
   const activeInk = useRef(null);
   const gesture = useRef(null);
@@ -87,10 +89,10 @@ export function Drawing({ layers, selected, mode, style, locked, onSelect, onStr
   }
 
   useLayoutEffect(() => { commitActive.current = finish; return () => { commitActive.current = null; }; });
-  return <div ref={board} data-testid="drawing" aria-label="Shared canvas" className={`drawing ${mode || ''}`} onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={event => finish(event, true)} onLostPointerCapture={event => finish(event, true)}>
+  return <div ref={board} data-testid="drawing" aria-label={t('Shared canvas')} className={`drawing ${mode || ''}`} onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={event => finish(event, true)} onLostPointerCapture={event => finish(event, true)}>
     {layers.filter(item => item.visible).map(item => item.type === 'ink'
       ? <Ink key={item.id} layer={item} activeRef={item.id === selected ? activeInk : null}/>
-      : <img key={item.id} data-sticker={item.id} className={mode === 'ai' && item.id === selected ? 'selectedSticker' : ''} src={item.src} alt={item.name} draggable="false" style={{ left: `${item.x / W * 100}%`, top: `${item.y / H * 100}%`, width: `${item.w / W * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation}deg)` }}/>) }
+      : <img key={item.id} data-sticker={item.id} className={mode === 'ai' && item.id === selected ? 'selectedSticker' : ''} src={item.src} alt={t(item.name)} draggable="false" style={{ left: `${item.x / W * 100}%`, top: `${item.y / H * 100}%`, width: `${item.w / W * 100}%`, transform: `translate(-50%, -50%) rotate(${item.rotation}deg)` }}/>) }
     {!layers.some(item => item.visible && (item.type === 'sticker' || item.strokes.length)) && <span className="paper-mark" aria-hidden="true">·</span>}
   </div>;
 }

@@ -10,6 +10,10 @@ Draw together one turn at a time. A parent starts a drawing in the **parent stud
 
 Each studio has its own HTML entry, React entry and saved navigation. The artist entry excludes the parent invitation, review, settings and device-management components.
 
+## Display settings
+
+Open the gear on the home screen or in either studio. The interface starts in Simplified Chinese. Choose English, adjust interface size (90–110%) and font size (90–130%), or reset all three. Changes apply immediately to tabs in the same browser on this origin. Family permissions are saved separately.
+
 ## Run locally
 
 Use Node.js 22.12 or later and npm. From this directory, run the following commands.
@@ -78,11 +82,11 @@ Each new saved turn has separate evidence for originality, elaboration and conti
 
 The rubric is experimental and has not been validated against independent human reviews. Use it to discuss a drawing, never to judge a child’s ability. Children see a concrete observation in their story. Scores and the detailed activity trace are available to parents only.
 
-Local rules compare layers, sticker choices, notes and the order of hints and ideas. They cannot recognize freehand objects or interpret voice notes. Built-in labels from older versions are displayed in English. Family members’ own drawings, messages and recordings keep their original content.
+Local rules compare layers, sticker choices, notes and the order of hints and ideas. They cannot recognize freehand objects or interpret voice notes. Family members’ own drawings, messages and recordings keep their original content.
 
 ## Voice, privacy and optional AI
 
-- **Recording** uses the browser microphone when requested. Use localhost, 127.0.0.1 or trusted HTTPS. If access is denied, type a message instead. Voice notes are saved on the computer running the app when sent. Read-aloud uses an English voice on the device. Offline dictation needs browser support and an installed US English speech pack.
+- **Recording** uses the browser microphone when requested. Use localhost, 127.0.0.1 or trusted HTTPS. If access is denied, type a message instead. Voice notes are saved on the computer running the app when sent. Read-aloud uses a local voice matching the interface language. Offline dictation needs browser support and a matching speech pack (zh-CN or en-US).
 - **Local mode** uses rule-based hints and a built-in sticker collection. If nothing matches, it supplies a sample star. No external service is required.
 - **Online tools** are optional. Copy `.env.example` to `.env`, set `OPENAI_API_KEY` on the server, restart and enable **Allow online AI tools** in Settings. Models can be changed with `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL` and `OPENAI_TRANSCRIBE_MODEL`. Hints and sticker requests send the submitted idea and basic context to OpenAI. They exclude canvas images and family messages. A separate confirmation is required to send a selected idea recording for transcription. Avoid including personal details.
 - **Online turn reviews** require separate parental consent and an image-capable text model. Each finished turn sends the before and after PNGs, theme, invitation, participant roles, current and earlier written notes, layer changes, ideas, hints and sticker names to OpenAI. Reviews exclude recordings. Turning the option off stops future requests and cannot recall data already sent.

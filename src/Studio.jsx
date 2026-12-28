@@ -1,3 +1,4 @@
+import { useTranslation } from './display.js';
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Heart, Settings, History, BookOpen, Check, Brush, Redo2, Star, Lightbulb, Mic, ScanEye, WandSparkles, ArrowDown, ArrowUp, Eraser, Eye, EyeOff, Layers, Pencil, Plus, Save, Send, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { CheerBar, CheerHistory, PopUp } from './Cheers.jsx';
@@ -14,14 +15,15 @@ const quick = [['bunny','Bunny'], ['star','Star'], ['whale','Whale with rainbow 
 const options = quick.map(item => item[1]).join(', ');
 
 export function Timeline({ work, child, onReview, locked }) {
+  const t = useTranslation();
   return <section className="panel timeline"><ol>{work.events.map(event => <li key={event.id}>
-    <strong>{roles[event.actor]} · {eventNames[event.kind]}</strong>
-    <time dateTime={event.at}>{new Date(event.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
-    {event.note && <p>{event.note}</p>}
+    <strong>{t(roles[event.actor])} · {t(eventNames[event.kind])}</strong>
+    <time dateTime={event.at}>{new Date(event.at).toLocaleString(t.locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+    {event.note && <p>{event.kind === 'invite' || event.id === 'seed-story' ? t.preset(event.note) : event.note}</p>}
     <Recorded src={event.voice}/>
     {event.observation && <div className="observation"><Sparkles size={17}/><p>{event.observation}</p><Speak compact text={event.observation}/></div>}
-    {!child && event.assessment && <button className="see-review" disabled={locked} onClick={() => onReview(event.id)}><ScanEye size={16}/>Review this turn</button>}
-    {event.preview && <details><summary>See this drawing</summary><img src={event.preview} alt={`${roles[event.actor]}’s drawing`} loading="lazy"/></details>}
+    {!child && event.assessment && <button className="see-review" disabled={locked} onClick={() => onReview(event.id)}><ScanEye size={16}/>{t('Review this turn')}</button>}
+    {event.preview && <details><summary>{t('See this drawing')}</summary><img src={event.preview} alt={`${t(roles[event.actor])}${t('’s drawing')}`} loading="lazy"/></details>}
   </li>)}</ol></section>;
 }
 
@@ -30,6 +32,7 @@ function controls(work, role, settings) {
 }
 
 export function Studio({ beforeLeave, parentTools, onReview, work, role, settings, cloud, onLock, onDirty, onUpdate, onToast }) {
+  const t = useTranslation();
   const child = role === 'child';
   const [panel, setPanel] = useState(null);
   const solo = work.group === 'solo';
@@ -97,8 +100,8 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   } });
   useImperativeHandle(beforeLeave, () => async () => {
     try { await sync.flush(); }
-    catch { return window.confirm('The drawing could not be saved. Leave and discard local changes?'); }
-    return !(note.trim() || voice || comment) || window.confirm('Leave without sending your story or recording?');
+    catch { return window.confirm(t('The drawing could not be saved. Leave and discard local changes?')); }
+    return !(note.trim() || voice || comment) || window.confirm(t('Leave without sending your story or recording?'));
   });
   useEffect(() => {
     onDirty(sync.state !== 'idle' || Boolean(note.trim() || voice || comment));
@@ -145,7 +148,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     setTab('free');
   }
   function addStickers(stickers) {
-    if (layers.length + stickers.length > 45) throw new Error('You can have up to 45 layers. Remove one first.');
+    if (layers.length + stickers.length > 45) throw new Error(t('You can have up to 45 layers. Remove one first.'));
     log('stickers', stickers.map(item => item.name).join(', '));
     stickers.forEach(() => sync.track({ kind: 'sticker' }));
     const additions = stickers.map((sticker, index) => ({ ...sticker, id: newId(), type: 'sticker', visible: true, x: stickers.length > 1 ? 240 + index * 200 : 390, y: index % 2 ? 228 : 340, w: stickers.length > 1 ? 250 : 205, rotation: 0 }));
@@ -169,7 +172,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     setBusy(label);
     onLock(true);
     try { await action(); }
-    catch (problem) { setError(problem.message || 'That didn’t work. Please try again.'); }
+    catch (problem) { setError(problem.message || t('That didn’t work. Please try again.')); }
     finally { operation.current = false; setBusy(''); onLock(false); }
   }
 
@@ -178,7 +181,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     run('Thinking…', async () => {
       try {
         if (task === 'refine') submitIdea();
-        const result = await api(role, endpoint('guide'), { task, canvasMode: activeMode, idea: task === 'refine' ? idea : '', local, stickers: layers.filter(layer => layer.visible && layer.type === 'sticker').map(layer => layer.name), strokes: layers.filter(layer => layer.visible && layer.type === 'ink').reduce((count, layer) => count + layer.strokes.length, 0) });
+        const result = await api(role, endpoint('guide'), { task, language: t.zh ? 'zh' : 'en', canvasMode: activeMode, idea: task === 'refine' ? idea : '', local, stickers: layers.filter(layer => layer.visible && layer.type === 'sticker').map(layer => layer.name), strokes: layers.filter(layer => layer.visible && layer.type === 'ink').reduce((count, layer) => count + layer.strokes.length, 0) });
         log('hint', result.answer);
         if (task === 'refine') setQuestion(result);
         else setHint(result);
@@ -187,7 +190,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   }
   function generate(local = false, picked = '') {
     run('Making stickers…', async () => {
-      if (layers.length > 42) throw new Error('Leave room for three more layers before making stickers.');
+      if (layers.length > 42) throw new Error(t('Leave room for three more layers before making stickers.'));
       const request = { idea: picked || idea, detail: picked ? '' : detail, local };
       if (!picked) submitIdea();
       const signature = JSON.stringify(request);
@@ -205,7 +208,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   function transcribe() {
     run('Turning speech into text…', async () => {
       const { url } = await api(role, '/api/media', ideaVoice, 'audio');
-      const result = await api(role, endpoint('transcribe'), { voice: url });
+      const result = await api(role, endpoint('transcribe'), { voice: url, language: t.zh ? 'zh' : 'en' });
       stageIdea(result.text, detail);
       setIdea(result.text);
       setQuestion(null);
@@ -214,18 +217,18 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   function dictateLocally() {
     run('Listening offline…', async () => {
       const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!Recognition?.available || !navigator.mediaDevices?.getUserMedia) throw new Error('Offline dictation is unavailable. Record your idea or type it.');
-      const locale = ['en-US'];
+      if (!Recognition?.available || !navigator.mediaDevices?.getUserMedia) throw new Error(t('Offline dictation is unavailable. Record your idea or type it.'));
+      const locale = [t.locale];
       const available = await Recognition.available({ langs: locale, processLocally: true });
-      if (available !== 'available') throw new Error('English dictation is not installed. Record your idea or type it.');
+      if (available !== 'available') throw new Error(t('English dictation is not installed. Record your idea or type it.'));
       const transcript = await new Promise((resolve, reject) => {
         const recognition = new Recognition();
         recognition.lang = locale[0];
         recognition.processLocally = true;
-        const timer = setTimeout(() => { recognition.abort(); reject(new Error('I missed part of that. Try again or type your idea.')); }, 18000);
+        const timer = setTimeout(() => { recognition.abort(); reject(new Error(t('I missed part of that. Try again or type your idea.'))); }, 18000);
         recognition.onresult = event => resolve(event.results[0][0].transcript);
-        recognition.onerror = event => reject(new Error(event.error === 'not-allowed' ? 'Microphone access denied. Type your idea instead.' : 'I couldn’t hear you. Record your idea or type it.'));
-        recognition.onend = () => { clearTimeout(timer); reject(new Error('I couldn’t hear you. Try typing instead.')); };
+        recognition.onerror = event => reject(new Error(event.error === 'not-allowed' ? t('Microphone access denied. Type your idea instead.') : t('I couldn’t hear you. Record your idea or type it.')));
+        recognition.onend = () => { clearTimeout(timer); reject(new Error(t('I couldn’t hear you. Try typing instead.'))); };
         try { recognition.start(); } catch (problem) { clearTimeout(timer); reject(problem); }
       });
       stageIdea(transcript.slice(0, 220), detail);
@@ -258,7 +261,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
       setIdea(''); setDetail(''); setQuestion(null); setHint(null); setSource(''); setIdeaVoice(null);
       setPanel(null);
       onUpdate(latest, family.assessing);
-      onToast(kind === 'reply' ? 'Sent back to your little artist.' : kind === 'request' || kind === 'share' ? 'Mom and Dad got your message!' : 'Drawing saved!');
+      onToast(kind === 'reply' ? t('Sent back to your little artist.') : kind === 'request' || kind === 'share' ? t('Mom and Dad got your message!') : t('Drawing saved!'));
     });
   }
 
@@ -274,35 +277,35 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
           edit(id, { strokes: [...layer.strokes, stroke] });
         }} onMove={edit}/>);
   const transforms = current?.type === 'sticker' && permissions.ai && <div className="transforms">
-    <label className="range">Size <input aria-label="Sticker size" type="range" min="36" max="700" value={current.w} onChange={event => edit(current.id, { w: Number(event.target.value) })}/></label>
-                <label className="range">Rotate <input aria-label="Sticker rotation" type="range" min="-360" max="360" value={current.rotation} onChange={event => edit(current.id, { rotation: Number(event.target.value) })}/></label>
+    <label className="range">{t('Size')} <input aria-label={t('Sticker size')} type="range" min="36" max="700" value={current.w} onChange={event => edit(current.id, { w: Number(event.target.value) })}/></label>
+                <label className="range">{t('Rotate')} <input aria-label={t('Sticker rotation')} type="range" min="-360" max="360" value={current.rotation} onChange={event => edit(current.id, { rotation: Number(event.target.value) })}/></label>
   </div>;
-  const layerPanel = (<section className="panel layers"><h2><Layers size={19}/> Layers</h2>
+  const layerPanel = (<section className="panel layers"><h2><Layers size={19}/> {t('Layers')}</h2>
           <fieldset disabled={Boolean(busy || recording || dragging)} className="flat">
             {permissions.free && <>
-              <button type="button" onClick={() => addInk()}><Plus size={18}/>Brush layer</button>
-              <label className="range">Brush size<input type="range" min="2" max="45" value={style.width} onChange={event => setStyle({ ...style, width: Number(event.target.value) })}/></label>
+              <button type="button" onClick={() => addInk()}><Plus size={18}/>{t('Brush layer')}</button>
+              <label className="range">{t('Brush size')}<input type="range" min="2" max="45" value={style.width} onChange={event => setStyle({ ...style, width: Number(event.target.value) })}/></label>
             </>}
-            <ul>{[...layers].reverse().map(layer => <li key={layer.id}><button type="button" className="layer-name" aria-pressed={selected === layer.id} onClick={() => chooseLayer(layer)}>{layer.name}</button><button type="button" className="icon" disabled={!changeable(layer)} aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`} onClick={() => edit(layer.id, { visible: !layer.visible })}>{layer.visible ? <Eye size={16}/> : <EyeOff size={16}/>}</button></li>)}</ul>
+            <ul>{[...layers].reverse().map(layer => <li key={layer.id}><button type="button" className="layer-name" aria-pressed={selected === layer.id} onClick={() => chooseLayer(layer)}>{t(layer.name)}</button><button type="button" className="icon" disabled={!changeable(layer)} aria-label={`${layer.visible ? t('Hide') : t('Show')} ${t(layer.name)}`} onClick={() => edit(layer.id, { visible: !layer.visible })}>{layer.visible ? <Eye size={16}/> : <EyeOff size={16}/>}</button></li>)}</ul>
             {current && changeable(current) && <>
-              <div className="row"><button type="button" className="icon" aria-label="Move layer up" disabled={layers.at(-1) === current} onClick={() => shift(1)}><ArrowUp size={17}/></button><button type="button" className="icon" aria-label="Move layer down" disabled={layers[0] === current} onClick={() => shift(-1)}><ArrowDown size={17}/></button><button type="button" className="icon" aria-label="Delete layer" onClick={() => change(layers.filter(layer => layer.id !== selected), null)}><Trash2 size={16}/></button></div>
+              <div className="row"><button type="button" className="icon" aria-label={t('Move layer up')} disabled={layers.at(-1) === current} onClick={() => shift(1)}><ArrowUp size={17}/></button><button type="button" className="icon" aria-label={t('Move layer down')} disabled={layers[0] === current} onClick={() => shift(-1)}><ArrowDown size={17}/></button><button type="button" className="icon" aria-label={t('Delete layer')} onClick={() => change(layers.filter(layer => layer.id !== selected), null)}><Trash2 size={16}/></button></div>
             </>}
           </fieldset>
         </section>);
   const maker = (<fieldset disabled={Boolean(busy || dragging || (recording && recording !== 'idea'))} className="flat">
-            <label>My idea<textarea maxLength="220" rows="2" value={idea} onChange={event => { stageIdea(event.target.value, detail); setIdea(event.target.value); setQuestion(null); }} placeholder="Say it or type it"/></label>
-            <div className="row"><button type="button" disabled={recording} onClick={dictateLocally}><Mic size={17}/>Dictate offline</button>{online && ideaVoice && <button type="button" disabled={recording} onClick={transcribe}>I agree to send this recording for transcription</button>}</div>
-            <Voice blob={ideaVoice} onChange={setIdeaVoice} onLock={value => lock('idea', value)} label="Record idea"/>
-            {ideaVoice && !online && <small>Play your recording here, then type your idea.</small>}
-            {settings.guidance !== 'off' && <div className="row"><button type="button" disabled={!idea.trim() || recording} onClick={() => guidance('refine')}>Ask me a question</button>{fallback && <button type="button" disabled={!idea.trim() || recording} onClick={() => guidance('refine', true)}>Ask offline</button>}</div>}
+            <label>{t('My idea')}<textarea maxLength="220" rows="2" value={idea} onChange={event => { stageIdea(event.target.value, detail); setIdea(event.target.value); setQuestion(null); }} placeholder={t('Say it or type it')}/></label>
+            <div className="row"><button type="button" disabled={recording} onClick={dictateLocally}><Mic size={17}/>{t('Dictate offline')}</button>{online && ideaVoice && <button type="button" disabled={recording} onClick={transcribe}>{t('I agree to send this recording for transcription')}</button>}</div>
+            <Voice blob={ideaVoice} onChange={setIdeaVoice} onLock={value => lock('idea', value)} label={t('Record idea')}/>
+            {ideaVoice && !online && <small>{t('Play your recording here, then type your idea.')}</small>}
+            {settings.guidance !== 'off' && <div className="row"><button type="button" disabled={!idea.trim() || recording} onClick={() => guidance('refine')}>{t('Ask me a question')}</button>{fallback && <button type="button" disabled={!idea.trim() || recording} onClick={() => guidance('refine', true)}>{t('Ask offline')}</button>}</div>}
             {question && <Guide result={question}/>}
-            <label>Add a detail (optional)<input maxLength="160" value={detail} onChange={event => { stageIdea(idea, event.target.value); setDetail(event.target.value); }} placeholder="A shape, a color…"/></label>
-            <div className="row"><button type="button" className="primary" disabled={!idea.trim() || !allowedGeneration || recording} onClick={() => generate()}><Sparkles size={16}/> Make stickers</button>{fallback && <button type="button" disabled={!idea.trim() || !allowedGeneration || recording} onClick={() => generate(true)}>Use local stickers</button>}</div>
-            {source && <small role="status">Added to the canvas · {source}</small>}
-            {!allowedGeneration && <small>No more stickers for this drawing. You can still move the ones you have.</small>}
+            <label>{t('Add a detail (optional)')}<input maxLength="160" value={detail} onChange={event => { stageIdea(idea, event.target.value); setDetail(event.target.value); }} placeholder={t('A shape, a color…')}/></label>
+            <div className="row"><button type="button" className="primary" disabled={!idea.trim() || !allowedGeneration || recording} onClick={() => generate()}><Sparkles size={16}/> {t('Make stickers')}</button>{fallback && <button type="button" disabled={!idea.trim() || !allowedGeneration || recording} onClick={() => generate(true)}>{t('Use local stickers')}</button>}</div>
+            {source && <small role="status">{t('Added to the canvas ·')} {t(source)}</small>}
+            {!allowedGeneration && <small>{t('No more stickers for this drawing. You can still move the ones you have.')}</small>}
           </fieldset>);
   const story = <fieldset className="flat" disabled={Boolean(busy || dragging || (recording && recording !== 'reply'))}>
-    <label>Story note (optional)<textarea rows="2" maxLength="300" value={note} onChange={event => {
+    <label>{t('Story note (optional)')}<textarea rows="2" maxLength="300" value={note} onChange={event => {
       const value = event.target.value;
       const oldNote = trace.current.findIndex(item => item.kind === 'note');
       if (oldNote >= 0) {
@@ -312,16 +315,16 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
       log('note', value);
       setNote(value);
     }}/></label>
-    <Voice blob={voice} onChange={setVoice} onLock={value => lock('reply', value)} label="Record story"/>
+    <Voice blob={voice} onChange={setVoice} onLock={value => lock('reply', value)} label={t('Record story')}/>
   </fieldset>;
   const ask = activeMode && settings.guidance !== 'off' &&
-    <button className="ask" disabled={locked} aria-label="Help me · Ask AI for a hint" onClick={() => {
+    <button className="ask" disabled={locked} aria-label={t('Help me · Ask AI for a hint')} onClick={() => {
       setPanel('Drawing hint');
       setHint(null);
       guidance('hint');
-    }}><Lightbulb/>Help me</button>;
-  const status = <>{busy && <p role="status">{busy}</p>}{error && <p role="alert" className="error">{error}</p>}</>;
-  const saveButton = <button type="button" aria-label="Save drawing" disabled={locked} onClick={() => persist('save')}><Save size={21}/>Save</button>;
+    }}><Lightbulb/>{t('Help me')}</button>;
+  const status = <>{busy && <p role="status">{t(busy)}</p>}{error && <p role="alert" className="error">{t(error)}</p>}</>;
+  const saveButton = <button type="button" aria-label={t('Save drawing')} disabled={locked} onClick={() => persist('save')}><Save size={21}/>{t('Save')}</button>;
   const timeline = <Timeline locked={locked} work={work} child={child} onReview={onReview}/>;
   function pickTool(tool) {
     setMode('free');
@@ -330,83 +333,85 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   }
   const message = work.events.findLast(event => event.actor !== role && (event.voice || event.note))
     || work.events.find(event => event.kind === 'invite');
-  const recipient = child ? 'Ask a parent to draw' : 'Send back to child';
+  const storyText = !message || message.kind === 'invite' || message.id === 'seed-story'
+    ? t.preset(message?.note || work.invitation) : message.note || t.preset(work.invitation);
+  const recipient = child ? t('Ask a parent to draw') : t('Send back to child');
   const sender = message?.actor || work.creator;
   return <>
     <div className="playroom">
       <section className="paper">
         <div className="paper-head">
-          <h1 title={work.title}>{work.title}</h1>
-          {message?.note !== '' && <Speak compact text={message?.note || work.invitation}/>}
+          <h1 title={t.preset(work.title)}>{t.preset(work.title)}</h1>
+          {message?.note !== '' && <Speak compact text={storyText}/>}
           <div className={'sync ' + sync.state} role="status">
             {sync.state === 'idle' && <Check/>}
-            {sync.state === 'idle' ? (work.draft ? 'Autosaved' : 'Saved') : sync.state === 'saving' ? 'Saving…' : 'Not saved'}
+            {sync.state === 'idle' ? (work.draft ? t('Autosaved') : t('Saved')) : sync.state === 'saving' ? t('Saving…') : t('Not saved')}
           </div>
           {!watching && <div className="history">
-            <button aria-label="Undo" disabled={locked || !history.length} onClick={() => undo()}><Undo2/><span>Undo</span></button>
-            <button aria-label="Redo" disabled={locked || !redo.length} onClick={() => undo(true)}><Redo2/><span>Redo</span></button>
+            <button aria-label={t('Undo')} disabled={locked || !history.length} onClick={() => undo()}><Undo2/><span>{t('Undo')}</span></button>
+            <button aria-label={t('Redo')} disabled={locked || !redo.length} onClick={() => undo(true)}><Redo2/><span>{t('Redo')}</span></button>
           </div>}
         </div>
-        {sync.problem && <div className="desk-alert error row" role="alert">{sync.problem.message}
-          {sync.problem.status !== 409 && <button onClick={() => sync.flush().catch(() => {})}>Retry autosave</button>}
-          <button onClick={downloadDraft}>Download my drawing</button>
-          {sync.problem.status === 409 && <button onClick={() => location.reload()}>Reload latest</button>}
+        {sync.problem && <div className="desk-alert error row" role="alert">{t(sync.problem.message)}
+          {sync.problem.status !== 409 && <button onClick={() => sync.flush().catch(() => {})}>{t('Retry autosave')}</button>}
+          <button onClick={downloadDraft}>{t('Download my drawing')}</button>
+          {sync.problem.status === 409 && <button onClick={() => location.reload()}>{t('Reload latest')}</button>}
         </div>}
         <div className="canvas-space">
           <div className="paper-edge">
             {board}
             {child && !solo && <PopUp work={work}/>}
             {!watching && activeMode === 'free' && (!current?.visible || current.type !== 'ink') &&
-              <button className="resume-ink" disabled={locked} onClick={() => pickTool('pen')}><Pencil/>Keep drawing</button>}
+              <button className="resume-ink" disabled={locked} onClick={() => pickTool('pen')}><Pencil/>{t('Keep drawing')}</button>}
           </div>
         </div>
         <div className="desk-links">
-          <button disabled={locked} aria-label="Our story" onClick={() => setPanel('Our story')}>
-            <History/><strong>Our story</strong><span>{avatars[sender]} {message?.note || work.invitation}</span>
+          <button disabled={locked} aria-label={t('Our story')} onClick={() => setPanel('Our story')}>
+            <History/><strong>{t('Our story')}</strong><span>{avatars[sender]} {storyText}</span>
           </button>
-          {!child && !solo && <button disabled={locked} onClick={() => setPanel('Cheer')}><Heart/>Cheer</button>}
-          {parentTools && <button disabled={locked} onClick={() => setPanel('Parent tools')}><Settings/>Parent tools</button>}
-          {child && !solo && <button className="share" aria-label="Show Mom and Dad · Share with parents" disabled={locked} onClick={() => persist('share')}><Send/>Show Mom and Dad</button>}
+          {!child && !solo && <button disabled={locked} onClick={() => setPanel('Cheer')}><Heart/>{t('Cheer')}</button>}
+          {parentTools && <button disabled={locked} onClick={() => setPanel('Parent tools')}><Settings/>{t('Parent tools')}</button>}
+          {child && !solo && <button className="share" aria-label={t('Show Mom and Dad · Share with parents')} disabled={locked} onClick={() => persist('share')}><Send/>{t('Show Mom and Dad')}</button>}
         </div>
       </section>
       <aside className="kit">
-        {watching ? <section className="panel"><h2>Solo drawing</h2><p>You can watch as your artist draws. Parent tools for drawing, comments and sharing are off for this activity.</p></section> : <>
+        {watching ? <section className="panel"><h2>{t('Solo drawing')}</h2><p>{t('You can watch as your artist draws. Parent tools for drawing, comments and sharing are off for this activity.')}</p></section> : <>
         <section className="panel drawing-tools">
           <fieldset disabled={locked} className="flat">
             <div className="tools-three">
-              <button aria-label="Brush · Free draw" aria-pressed={activeMode === 'free' && style.tool === 'pen'} disabled={!permissions.free} onClick={() => pickTool('pen')}><Brush/>Brush</button>
-              <button aria-pressed={activeMode === 'free' && style.tool === 'erase'} disabled={!permissions.free} onClick={() => pickTool('erase')}><Eraser/>Eraser</button>
-              <button aria-label="Stickers · AI stickers" aria-pressed={activeMode === 'ai'} disabled={!permissions.ai} onClick={() => setMode('ai')}><Star/>Stickers</button>
+              <button aria-label={t('Brush · Free draw')} aria-pressed={activeMode === 'free' && style.tool === 'pen'} disabled={!permissions.free} onClick={() => pickTool('pen')}><Brush/>{t('Brush')}</button>
+              <button aria-pressed={activeMode === 'free' && style.tool === 'erase'} disabled={!permissions.free} onClick={() => pickTool('erase')}><Eraser/>{t('Eraser')}</button>
+              <button aria-label={t('Stickers · AI stickers')} aria-pressed={activeMode === 'ai'} disabled={!permissions.ai} onClick={() => setMode('ai')}><Star/>{t('Stickers')}</button>
             </div>
-            {!activeMode && <small>Look at the picture or listen to the story.</small>}
+            {!activeMode && <small>{t('Look at the picture or listen to the story.')}</small>}
             {activeMode === 'free' && <>
-              <h2>Colors</h2>
-              <div className="paints">{colors.map(([color, label]) => <button key={color} aria-label={label} aria-pressed={style.color === color && style.tool === 'pen'} style={{ '--paint': color }} onClick={() => setStyle({ ...style, tool: 'pen', color })}><Check/></button>)}</div>
-              <h2>Brush size</h2>
-              <div className="nibs">{[[4,'Fine'],[8,'Medium'],[19,'Bold'],[38,'Extra bold']].map(([width, label]) => <button key={width} aria-label={label + ' brush tip'} aria-pressed={style.width === width} onClick={() => setStyle({ ...style, width })}><i style={{ width: width * .75 + 6 }}/></button>)}</div>
+              <h2>{t('Colors')}</h2>
+              <div className="paints">{colors.map(([color, label]) => <button key={color} aria-label={t(label)} aria-pressed={style.color === color && style.tool === 'pen'} style={{ '--paint': color }} onClick={() => setStyle({ ...style, tool: 'pen', color })}><Check/></button>)}</div>
+              <h2>{t('Brush size')}</h2>
+              <div className="nibs">{[[4,'Fine'],[8,'Medium'],[19,'Bold'],[38,'Extra bold']].map(([width, label]) => <button key={width} aria-label={t(label) + t(' brush tip')} aria-pressed={style.width === width} onClick={() => setStyle({ ...style, width })}><i style={{ width: width * .75 + 6 }}/></button>)}</div>
             </>}
           </fieldset>
           {activeMode === 'ai' && <>
             <fieldset disabled={locked} className="flat">
-              <div className="quick-stickers">{quick.map(([key, name]) => <button key={key} aria-label={'Add ' + name} disabled={!allowedGeneration} onClick={() => generate(true, name)}><img alt="" src={artUrl(key)}/></button>)}</div>
-              <div className="make-more"><small>{child ? `${permissions.remaining} left` : 'Pick a sticker'}</small><button onClick={() => setPanel('Make stickers')}><WandSparkles size={19}/>Make my own</button></div>
+              <div className="quick-stickers">{quick.map(([key, name]) => <button key={key} aria-label={t('Add') + ' ' + t(name)} disabled={!allowedGeneration} onClick={() => generate(true, name)}><img alt="" src={artUrl(key)}/></button>)}</div>
+              <div className="make-more"><small>{child ? t.zh ? `剩余 ${permissions.remaining} 次` : `${permissions.remaining} left` : t('Pick a sticker')}</small><button onClick={() => setPanel('Make stickers')}><WandSparkles size={19}/>{t('Make my own')}</button></div>
               {transforms}
             </fieldset>
-            {source && <small className="sticker-source" role="status">{source} · Drag to move</small>}
+            {source && <small className="sticker-source" role="status">{t(source)} {t('· Drag to move')}</small>}
           </>}
           <div className="drawing-extras">{ask}
-            <button disabled={locked} onClick={() => setPanel('Tell a story')}><BookOpen/>Tell a story{(note.trim() || voice) && <i aria-hidden="true"/>}</button>
-            <button disabled={locked} onClick={() => setPanel('Layers')}><Layers/>Layers</button>
+            <button disabled={locked} onClick={() => setPanel('Tell a story')}><BookOpen/>{t('Tell a story')}{(note.trim() || voice) && <i aria-hidden="true"/>}</button>
+            <button disabled={locked} onClick={() => setPanel('Layers')}><Layers/>{t('Layers')}</button>
           </div>
         </section>
-        <div className="finish">{saveButton}{!solo && <button disabled={locked} className="primary" aria-label={`Pass it on · ${recipient}`} title={recipient} onClick={() => persist(child ? 'request' : 'reply')}><Send size={23}/>Pass it on</button>}</div>
+        <div className="finish">{saveButton}{!solo && <button disabled={locked} className="primary" aria-label={`${t('Pass it on')} · ${recipient}`} title={recipient} onClick={() => persist(child ? 'request' : 'reply')}><Send size={23}/>{t('Pass it on')}</button>}</div>
         </>}
       </aside>
     </div>
     {!panel && (busy || error) && <div className="desk-alert">{status}</div>}
     {panel && <DeskPanel title={panel} locked={locked} onDone={() => setPanel(null)}>
       {panel === 'Our story' && <>
-        <p>{avatars[sender]} {roles[sender]} · {message?.note || work.invitation}</p>
+        <p>{avatars[sender]} {t(roles[sender])} · {storyText}</p>
         <Recorded src={message?.voice}/>
         {!solo && <CheerHistory work={work}/>}
         {timeline}
@@ -415,9 +420,9 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
       {panel === 'Cheer' && <CheerBar {...{ work, role, locked, run, onUpdate, onToast }} recording={recording === 'cheer'} audio={comment} setAudio={setComment} onLock={value => lock('cheer', value)}/>}
       {panel === 'Layers' && layerPanel}
       {panel === 'Tell a story' && story}
-      {panel === 'Make stickers' && <><small>{online ? 'Online AI' : 'Local stickers'}</small>{maker}</>}
+      {panel === 'Make stickers' && <><small>{online ? t('Online AI') : t('Local stickers')}</small>{maker}</>}
       {panel === 'Drawing hint' && <>
-        {fallback && <button disabled={locked} onClick={() => guidance('hint', true)}>Get an offline hint</button>}
+        {fallback && <button disabled={locked} onClick={() => guidance('hint', true)}>{t('Get an offline hint')}</button>}
         {hint && <Guide result={hint}/>}
       </>}
       {status}
@@ -426,6 +431,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
 }
 
 function DeskPanel({ title, locked, onDone, children }) {
+  const t = useTranslation();
   const dialog = useRef(null);
   useEffect(() => {
     const node = dialog.current;
@@ -434,11 +440,14 @@ function DeskPanel({ title, locked, onDone, children }) {
   }, []);
   return <dialog className="desk-panel" ref={dialog} aria-labelledby="desk-title"
     onCancel={event => { event.preventDefault(); if (!locked) onDone(); }}>
-    <div className="section-title"><h2 id="desk-title">{title}</h2>
-      <button disabled={locked} onClick={onDone}><Check size={18}/>Done</button>
+    <div className="section-title"><h2 id="desk-title">{t(title)}</h2>
+      <button disabled={locked} onClick={onDone}><Check size={18}/>{t('Done')}</button>
     </div>
     <div className="desk-content">{children}</div>
   </dialog>;
 }
 
-function Guide({ result }) { return <div className="guide"><strong>Doodle Buddy AI · {result.source}</strong><p>{result.answer}</p><Speak compact text={result.answer}/></div>; }
+function Guide({ result }) {
+  const t = useTranslation();
+  return <div className="guide"><strong>Doodle Buddy AI · {t(result.source)}</strong><p>{result.answer}</p><Speak compact text={result.answer}/></div>;
+}

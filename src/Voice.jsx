@@ -1,7 +1,9 @@
+import { useTranslation } from './display.js';
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Square, Volume2 } from 'lucide-react';
 
 export function Voice({ blob, onChange, onLock, hint, label = 'Record a note' }) {
+  const t = useTranslation();
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [url, setUrl] = useState('');
@@ -62,30 +64,32 @@ export function Voice({ blob, onChange, onLock, hint, label = 'Record a note' })
       if (!mounted.current) return;
       setStatus('');
       onLock(false);
-      setError(problem.name === 'NotAllowedError' ? 'Microphone access denied. Allow it in your browser or type a message.' : 'Microphone unavailable. Try again or type a message.');
+      setError(problem.name === 'NotAllowedError' ? t('Microphone access denied. Allow it in your browser or type a message.') : t('Microphone unavailable. Try again or type a message.'));
     }
   }
   return <div className="voice">
     <div className="row">
-      {status === 'Recording' ? <button type="button" className="recording" onClick={() => { if (active.current?.state === 'recording') active.current.stop(); }}><Square size={16}/> Stop recording</button>
-        : <button type="button" disabled={Boolean(status)} onClick={start}><Mic size={16}/> {status || (blob ? 'Record again' : label)}</button>}
-      {blob && !status && <button type="button" className="quiet" onClick={() => onChange(null)}>Remove recording</button>}
+      {status === 'Recording' ? <button type="button" className="recording" onClick={() => { if (active.current?.state === 'recording') active.current.stop(); }}><Square size={16}/> {t('Stop recording')}</button>
+        : <button type="button" disabled={Boolean(status)} onClick={start}><Mic size={16}/> {t(status) || (blob ? t('Record again') : t(label))}</button>}
+      {blob && !status && <button type="button" className="quiet" onClick={() => onChange(null)}>{t('Remove recording')}</button>}
     </div>
-    <small>{status === 'Recording' ? 'Recording up to 60 seconds.' : hint || 'Tap to use the mic. Send only what you want to share with your family.'}</small>
-    {error && <p className="error" role="alert">{error}</p>}
-    {blob && url && <audio aria-label="Play your recording" controls src={url}/>}
+    <small>{status === 'Recording' ? t('Recording up to 60 seconds.') : hint || t('Tap to use the mic. Send only what you want to share with your family.')}</small>
+    {error && <p className="error" role="alert">{t(error)}</p>}
+    {blob && url && <audio aria-label={t('Play your recording')} controls src={url}/>}
   </div>;
 }
 
 export function Recorded({ src }) {
-  return src ? <div className="recorded"><small>Voice note</small><audio aria-label="Voice note" controls preload="metadata" src={src}/></div> : null;
+  const t = useTranslation();
+  return src ? <div className="recorded"><small>{t('Voice note')}</small><audio aria-label={t('Voice note')} controls preload="metadata" src={src}/></div> : null;
 }
 
 export function Speak({ text, compact }) {
+  const t = useTranslation();
   const [failed, setFailed] = useState(false);
   function speak() {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return setFailed(true);
-    const voice = window.speechSynthesis.getVoices().find(item => item.localService && /^en\b/i.test(item.lang));
+    const voice = window.speechSynthesis.getVoices().find(item => item.localService && item.lang.split('-')[0] === t.locale.split('-')[0]);
     if (!voice) return setFailed(true);
     const message = new SpeechSynthesisUtterance(text);
     message.lang = voice.lang;
@@ -96,5 +100,5 @@ export function Speak({ text, compact }) {
     window.speechSynthesis.speak(message);
     setFailed(false);
   }
-  return <div className="read-aloud"><button type="button" aria-label="Read aloud" onClick={speak}><Volume2 size={21}/>{!compact && 'Read aloud'}</button>{failed && <small role="status" className="error">No English voice here. Ask someone to read it with you.</small>}</div>;
+  return <div className="read-aloud"><button type="button" aria-label={t('Read aloud')} onClick={speak}><Volume2 size={21}/>{!compact && t('Read aloud')}</button>{failed && <small role="status" className="error">{t('No English voice here. Ask someone to read it with you.')}</small>}</div>;
 }

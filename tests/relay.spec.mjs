@@ -22,6 +22,12 @@ const test = base.extend({
   },
 });
 
+// These journeys check the English labels. The default locale is tested separately.
+function english() {
+  localStorage.setItem('doodle-display-v1', JSON.stringify({ language: 'en' }));
+}
+test.beforeEach(async ({ context }) => { await context.addInitScript(english); });
+
 async function openParent(page) {
   await page.goto('./parent/');
   if (!pages) {
@@ -367,7 +373,7 @@ test('English captions, read-aloud and offline dictation on the child canvas', a
   await page.getByRole('button', { name: 'Dictate offline' }).click();
   await expect(page.getByLabel('My idea')).toHaveValue('a blue whale');
   expect(await page.evaluate(() => window.dictationLanguage)).toBe('en-US');
-  await expect(page.locator('body')).not.toContainText(/\p{Script=Han}/u);
+  await expect(page.locator('body')).not.toContainText(/\p{Script=Han}/u, { useInnerText: true });
 });
 
 test('Shared gallery, messages and canvas controls keep their destinations across roles', async ({page, request}) => {
@@ -516,6 +522,7 @@ test('Transient autosave failure keeps the ink and stale drafts never overwrite 
 
 test('Separate devices require pairing and a child cannot unlock parent tools', async ({ browser, page }) => {
   const kid = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await kid.addInitScript(english);
   const artist = { 'X-Doodle-Role': 'child' };
   const mom = { 'X-Doodle-Role': 'mom' };
   const client = kid.request;

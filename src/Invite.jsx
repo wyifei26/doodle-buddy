@@ -1,3 +1,4 @@
+import { useTranslation } from './display.js';
 import { useRef, useState } from 'react';
 import { Check, Lightbulb, Palette, Pencil, Send } from 'lucide-react';
 import { api } from './api.js';
@@ -19,6 +20,7 @@ function LetterIcon() {
 }
 
 export function Invite({ role, settings, onLock, onDirty, onPublish }) {
+  const t = useTranslation();
   const [group, setGroup] = useState('');
   const [selected, setSelected] = useState(themes[0].art);
   const [title, setTitle] = useState(themes[0].title);
@@ -34,9 +36,20 @@ export function Invite({ role, settings, onLock, onDirty, onPublish }) {
   const [subject, additions] = prompts[theme?.art] || ['main character', 'a friend or a place to play'];
   const detail = settings.age <= 5 ? 'Use circles and lines to draw' : 'Sketch';
   const interest = settings.interest ? ' Take inspiration from ' + settings.interest + '.' : '';
-  const suggestion = settings.minutes <= 10
+  const englishTip = settings.minutes <= 10
     ? 'Sketch the ' + subject + ' and leave the rest for the next turn.'
     : detail + ' the ' + subject + ', then add ' + additions + '.' + interest;
+
+  const [object, details] = {
+    castle: ['城堡', '高塔、旗子或花园'], whale: ['鲸鱼', '水母或珊瑚礁'],
+    rocket: ['火箭', '圆窗或流星'], home: ['小屋', '烟囱或花园小路'],
+  }[selected] || ['主角', '一位朋友或一个玩耍的地方'];
+  const suggestion = !t.zh ? englishTip : settings.minutes <= 10
+    ? `先画出${object}的轮廓，剩下的留给下一棒吧。`
+    : `${settings.age <= 5 ? '用圆圈和线条画出' : '画出'}${object}，再加上${details}。`
+      + (settings.interest ? `也可以从${settings.interest === 'fairy tales and sea animals' ? t(settings.interest) : settings.interest}中找找灵感。` : '');
+  const displayTitle = group || title === theme?.title ? t(theme.title) : title;
+  const displayNote = group || note === theme?.starter ? t(theme.starter) : note;
 
   function select(item) {
     setSelected(item?.art ?? 'custom'); setTitle(item?.title ?? ''); setNote(item?.starter ?? ''); setError(''); onDirty(true);
@@ -57,13 +70,13 @@ export function Invite({ role, settings, onLock, onDirty, onPublish }) {
     finally { pending.current = false; setBusy(false); onLock(false); }
   }
   return <section className="launch">
-    <h1>Start a drawing relay</h1>
+    <h1>{t('Start a drawing relay')}</h1>
     <div className="invitation-layout">
       <section className="theme-picker">
         <div className="theme-heading">
-          <h2><Palette/>Choose a theme</h2>
+          <h2><Palette/>{t('Choose a theme')}</h2>
           <button type="button" aria-pressed={selected === 'custom'} disabled={Boolean(group || busy || recording)} onClick={() => select()}>
-            <Pencil size={18}/>Custom theme
+            <Pencil size={18}/>{t('Custom theme')}
           </button>
         </div>
         <div className="story-grid-picker">{themes.map(item => (
@@ -73,43 +86,43 @@ export function Invite({ role, settings, onLock, onDirty, onPublish }) {
               <img src={artUrl(item.art)} alt=""/>
             </span>
             <span className="choice-body">
-              <strong>{item.title}</strong><small>{item.detail}</small>
+              <strong>{t(item.title)}</strong><small>{t(item.detail)}</small>
               <span className="choice-mark">{selected === item.art && <Check strokeWidth={3}/>}</span>
             </span>
           </button>
         ))}</div>
       </section>
       <form className="panel letter" onSubmit={publish}>
-        <h2><LetterIcon/>Your invitation</h2>
+        <h2><LetterIcon/>{t('Your invitation')}</h2>
         <fieldset disabled={busy} className="flat">
-          <label>Parent interaction
+          <label>{t('Parent interaction')}
             <select value={group} disabled={recording} onChange={e => {
               const next = e.target.value;
               setGroup(next);
               if (next && !theme) select(themes[0]);
               onDirty(true);
             }}>
-              <option value="">Family relay</option>
-              <option value="together">Study · With parents</option>
-              <option value="solo">Study · Solo (control)</option>
+              <option value="">{t('Family relay')}</option>
+              <option value="together">{t('Study · With parents')}</option>
+              <option value="solo">{t('Study · Solo (control)')}</option>
             </select>
           </label>
-          {group && <small>Both groups start with the same theme prompt. {group === 'solo' ? 'Parents can watch only.' : 'Parents can draw, send cheers and reply.'} Compare results in Turn review.</small>}
-          <label>Activity name
-            <input ref={nameInput} maxLength="38" required readOnly={!!group} value={group ? theme.title : title} placeholder="Name your drawing relay" onChange={event => { setTitle(event.target.value); onDirty(true); }}/>
+          {group && <small>{t('Both groups start with the same theme prompt.')} {group === 'solo' ? t('Parents can watch only.') : t('Parents can draw, send cheers and reply.')} {t('Compare results in Turn review.')}</small>}
+          <label>{t('Activity name')}
+            <input ref={nameInput} maxLength="38" required readOnly={!!group} value={displayTitle} placeholder={t('Name your drawing relay')} onChange={event => { setTitle(event.target.value); onDirty(true); }}/>
           </label>
-          <label className="message-field">Message
-            <textarea rows="3" maxLength="300" readOnly={!!group} value={group ? theme.starter : note} placeholder="What shall we draw today?" onChange={event => { setNote(event.target.value); onDirty(true); }}/>
-            <span aria-hidden="true">{group ? theme.starter.length : note.length} / 300</span>
+          <label className="message-field">{t('Message')}
+            <textarea rows="3" maxLength="300" readOnly={!!group} value={displayNote} placeholder={t('What shall we draw today?')} onChange={event => { setNote(event.target.value); onDirty(true); }}/>
+            <span aria-hidden="true">{displayNote.length} / 300</span>
           </label>
           {!group && <Voice blob={voice} onChange={value => { setVoice(value); onDirty(true); }} onLock={active => { setRecording(active); onLock(active); }}
-            hint="Add a voice note for your family."/>}
+            hint={t('Add a voice note for your family.')}/>}
           <div className="letter-tip">
-            <h3><Lightbulb/>Drawing tip</h3>
+            <h3><Lightbulb/>{t('Drawing tip')}</h3>
             <p>{suggestion}</p>
           </div>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button type="submit" className="primary" disabled={recording || (!group && !title.trim())}><Send/>{busy ? 'Sending…' : 'Send invitation'}</button>
+          {error && <p className="error" role="alert">{t(error)}</p>}
+          <button type="submit" className="primary" disabled={recording || (!group && !title.trim())}><Send/>{busy ? t('Sending…') : t('Send invitation')}</button>
         </fieldset>
       </form>
     </div>

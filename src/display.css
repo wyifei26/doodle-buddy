@@ -1,0 +1,37 @@
+:root { font-size:calc(100% * var(--font,1)) }
+body { zoom:var(--ui,1) }
+.welcome .display-trigger,.entry .display-trigger { position:absolute; top:16px; right:18px; color:var(--accent); border-radius:24px; min-height:42px }
+main.welcome,main.entry { padding-top:74px }
+.family-app .notices .display-trigger { padding:6px; min-width:40px; color:var(--accent); border-radius:14px }
+dialog.display-options { width:min(440px,calc(100vw / var(--ui) - 28px)); max-height:calc(100dvh / var(--ui) - 28px); box-shadow:0 16px 56px #31185030 }
+.display-options::backdrop { background:#29183c66 }
+.display-options[open],section.display-options { display:grid; gap:0; padding:18px 22px; border:1px solid #e3dbf1; background:white; border-radius:22px; color:#493670; text-align:left }
+.display-options :is(.display-heading,.display-row,.display-footer) { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
+.display-options .display-heading { padding-bottom:12px }
+.display-options .display-row { padding:14px 0; border-top:1px solid #eee9f7 }
+.display-options strong,.display-options [role=group] { display:flex; align-items:center; gap:8px }
+.display-options [role=group] { justify-content:space-between; min-width:166px; font-variant-numeric:tabular-nums; font-weight:650; margin-left:auto }
+.display-options button { padding:6px 10px; min-height:40px; min-width:40px; color:#583692; background:white; border-color:#e1d8f3 }
+.display-options button[aria-pressed=true] { background:#6740b4; color:white; border-color:#6740b4 }
+.display-options button[lang] { flex:1 }
+.display-options .display-footer { padding-top:10px; border-top:1px solid #eee9f7 }
+.display-options .display-footer button,.display-options .display-heading button { border-color:transparent; margin-left:auto }
+.display-options .display-footer small { flex:1; min-width:120px }
+@media(max-width:480px) {
+  .display-options[open],section.display-options { padding:14px }
+  .display-options [role=group] { min-width:146px }
+  .family-app[data-role=child] .artist-name { font-size:0; gap:0 }
+  .family-app[data-role=child] .artist-name span { font-size:1.35rem }
+  .family-app .top-inner .brand { display:none }
+  .family-app .top .top-inner { grid-template-columns:1fr auto }
+}
+@media(max-width:1000px) {
+  .family-app .top .notices :is(.to-gallery,.messages>button)>span { display:none }
+  .family-app .top .notices :is(.to-gallery,.messages>button) { padding-inline:8px }
+}
+@media(max-width:360px) {
+  .family-app .top .notices,.family-app .top .switcher { gap:2px }
+  .family-app .top .top-inner button { min-width:38px; padding-inline:3px }
+  .family-app .top .switcher button .role-label { display:none }
+  .family-app .top .switcher { padding:2px }
+}

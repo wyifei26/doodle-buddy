@@ -56,7 +56,7 @@
 .letter input,.letter textarea,.preferences input,.preferences select { font-weight:450 }
 .message-field { position:relative }
 .message-field textarea { padding-bottom:27px; min-height:100px; line-height:1.42 }
-.message-field>span { position:absolute; right:14px; bottom:9px; font-size:12px; color:var(--muted); font-weight:500; pointer-events:none }
+.message-field>span { position:absolute; right:14px; bottom:9px; font-size:calc(12px * var(--font)); color:var(--muted); font-weight:500; pointer-events:none }
 .letter .voice { grid-template-columns:auto minmax(0,1fr); gap:12px; align-items:center }
 .letter .voice:has(audio,.recording) { grid-template-columns:minmax(0,1fr) }
 .letter .voice :is(audio,.error) { grid-column:1/-1 }
@@ -89,7 +89,7 @@
 .check input:disabled { opacity:.62; cursor:not-allowed }
 .preferences .privacy { background:white }
 .preferences .privacy .check { border-top:1px dashed #ddd7ea; padding-top:14px; margin:0 }
-.privacy p,.preferences small { font-size:14px; line-height:1.65; color:var(--muted) }
+.privacy p,.preferences small { font-size:calc(14px * var(--font)); line-height:1.65; color:var(--muted) }
 .privacy .check+small { margin-top:-9px }
 .family-app .preferences .primary { justify-self:end; min-width:200px }
 .turn-picker { gap:15px }
@@ -129,7 +129,7 @@
   .choice-body small { display:none }
   .choice-mark { width:20px; height:20px }
   .story-choice .choice-body { padding:12px 10px; gap:4px }
-  .choice-body strong { font-size:clamp(.85rem,3.8vw,1rem) }
+  .choice-body strong { font-size:clamp(.85rem,3.8vw * var(--font),1rem) }
   .letter .voice { gap:12px }
   .letter::before { width:51px; height:15px; right:-5px }
   .settings-grid section,.preferences .privacy,.letter { padding:16px }

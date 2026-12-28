@@ -14,6 +14,16 @@ export function localGuide(state, workId, data) {
   const idea = text(data.idea, 220);
   if (data.task === 'refine' && !idea) throw new Problem(400, 'Tell me what you want to draw first.');
   const more = state.settings.guidance === 'more';
+  if (data.language === 'zh') {
+    const question = /castle|城堡/i.test(idea) ? '城堡上的旗子可以是什么形状呢？' : '你想加上什么颜色或形状呢？';
+    const suggestion = strokes
+      ? `你已经画了 ${strokes} 笔啦。试着用一条弯线把两个地方连起来吧。`
+      : '画一条小小的曲线吧。它会是一条小路，还是一朵云呢？';
+    const answer = data.task === 'refine'
+      ? question + (more ? '你想把它放在哪里？' : '')
+      : suggestion + (more ? '谁会来你的画里做客呢？' : '');
+    return { answer, source: 'Offline hint' };
+  }
   const subject = layerNames.length ? layerNames.join(', ') : work.title;
   const question = /castle|城堡/i.test(idea)
     ? 'What shape could the flag on your castle be?'

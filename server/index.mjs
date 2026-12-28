@@ -88,7 +88,8 @@ async function guide(role, workId, data) {
   if (data.task === 'refine' && !idea) throw new Problem(400, 'Tell me what you want to draw first.');
   if (cloud && state.settings.external && data.local !== true) {
     const input = JSON.stringify({ age: state.settings.age, guidance: state.settings.guidance, theme: work.art, layerCount: layerNames.length, strokes, idea, task: data.task });
-    const answer = await responseText('You are Doodle Buddy, an AI drawing helper for children ages 4 to 8. Reply in simple, brief English. Only help when asked. Never score, judge, impersonate a parent or ask for personal information. For refine, ask one question about a color, shape or position. Otherwise suggest one simple drawing step or story question based on the canvas. For more guidance, you may add a second step.', input);
+    const language = data.language === 'zh' ? 'Simplified Chinese' : 'English';
+    const answer = await responseText(`You are Doodle Buddy, an AI drawing helper for children ages 4 to 8. Reply in simple, brief ${language}. Only help when asked. Never score, judge, impersonate a parent or ask for personal information. For refine, ask one question about a color, shape or position. Otherwise suggest one simple drawing step or story question based on the canvas. For more guidance, you may add a second step.`, input);
     return { answer, source: 'Online AI' };
   }
   return localGuide(state, workId, data);
@@ -195,7 +196,7 @@ async function api(req, path) {
     const type = store.state.assets[asset].type;
     const form = new FormData();
     form.set('model', process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe');
-    form.set('language', 'en');
+    form.set('language', data.language === 'zh' ? 'zh' : 'en');
     form.set('file', new Blob([await readFile(store.media(asset))], { type }), `idea.${type.split('/')[1].replace('x-m4a', 'm4a')}`);
     const response = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(50000) });
     if (!response.ok) throw new Error();
