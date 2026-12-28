@@ -1,0 +1,1 @@
+import{f as e,t}from"./jsx-runtime-BNMj74iU.js";import{i as n,t as r}from"./main-BfTZ4IDG.js";var i=e(),a=t();(0,i.createRoot)(document.querySelector(`#root`)).render((0,a.jsx)(n,{studio:`child`,children:(0,a.jsx)(r,{studio:`child`})}));
