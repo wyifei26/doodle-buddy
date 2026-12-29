@@ -7,6 +7,15 @@ export const themes = [
   { title: 'Forest Cabin', art: 'home', detail: 'Draw a cozy woodland home', starter: 'There’s a cabin in the woods. Who lives inside?' },
 ];
 export const reactions = { heart: '🩷', clap: '👏', wow: '🤩', star: 'star', rainbow: 'rainbow', bunny: 'bunny' };
+// These stable keys are shared by the two studios, the server and the Pages store.
+// A stroke without a brush is a drawing made with the original round pen.
+export const brushes = {
+  pen: 'Pen', crayon: 'Crayon', wash: 'Watercolor', stars: 'Stars',
+  pencil: 'Pencil', marker: 'Marker', rainbow: 'Rainbow pen', bubbles: 'Bubbles', glow: 'Glow',
+};
+export const spotCues = {
+  draw: 'Draw here with me!', guess: 'Guess what this is!', idea: 'What could go here?',
+};
 export const colors = [
   ['#f28fb2','Blossom pink'], ['#ee676d','Coral red'], ['#ff9855','Orange'], ['#f6c64e','Sunny yellow'], ['#8acc8d','Leaf green'],
   ['#4aaa83','Grass green'], ['#69c6e1','Sky blue'], ['#4a82df','Ocean blue'], ['#8750db','Grape purple'], ['#c9a7fc','Lilac'],
@@ -17,3 +26,6 @@ export const H = 600;
 export const artUrl = (key) => `${import.meta.env?.BASE_URL || '/'}stickers/${key}.svg`;
 export const newId = () => globalThis.crypto.randomUUID?.() || Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 export const blankLayers = (id = newId()) => [{ id, type: 'ink', name: 'Brush layer', visible: true, strokes: [] }];
+// An older drawing can contain mixed, unattributed ink. Preserve it on a
+// separate layer too. Empty layers become available to the next artist.
+export const protectedInk = (layer, role) => layer?.type === 'ink' && layer.strokes.length > 0 && layer.owner !== role;

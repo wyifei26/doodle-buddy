@@ -123,8 +123,15 @@ export function localAssessment(work, layers, event) {
 }
 
 export function visibleWorks(works, role) {
-  if (role !== 'child') return works;
-  return works.map(({ activity, draft, ...work }) => ({ ...work,
-    draft: draft && { actor: draft.actor, layers: draft.layers, traceLength: draft.traceLength },
-    events: work.events.map(({ assessment, trace, start, ...event }) => event) }));
+  // Keep vector history out of routine refreshes in both studios.
+  return works.map(({ activity, draft, ...work }) => {
+    const events = work.events.map(({ replay, ...event }) => {
+      if (replay) event.hasReplay = true;
+      if (role !== 'child') return event;
+      const { assessment, trace, start, ...shared } = event;
+      return shared;
+    });
+    if (role !== 'child') return { ...work, events, activity, draft };
+    return { ...work, events, draft: draft && { actor: draft.actor, layers: draft.layers, traceLength: draft.traceLength } };
+  });
 }

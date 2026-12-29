@@ -13,7 +13,7 @@ const Ink = memo(function Ink({ layer, activeRef }) {
   return <canvas ref={node => { canvas.current = node; if (activeRef) activeRef.current = node; }} width={W} height={H}/>;
 });
 
-export function Drawing({ layers, selected, mode, style, locked, onSelect, onStroke, onMove, onActive, commitActive }) {
+export function Drawing({ layers, selected, mode, style, locked, onSelect, onStroke, onMove, onActive, commitActive, separateInk, onProtected }) {
   const t = useTranslation();
   const board = useRef(null);
   const activeInk = useRef(null);
@@ -28,11 +28,13 @@ export function Drawing({ layers, selected, mode, style, locked, onSelect, onStr
     if (locked || gesture.current || event.button !== 0) return;
     const start = point(event);
     if (mode === 'free' && layer?.type === 'ink' && activeInk.current) {
-      if (layer.strokes.length >= 500) return onStroke(layer.id, null);
+      if (separateInk && style.tool === 'erase') return onProtected();
+      if (!separateInk && layer.strokes.length >= 500) return onStroke(layer.id, null);
       const stroke = { ...style, points: [start] };
+      const cursor = {};
       const context = activeInk.current.getContext('2d');
-      paintStroke(context, stroke);
-      gesture.current = { pointer: event.pointerId, type: 'ink', began: performance.now(), layer, canvas: activeInk.current, context, stroke };
+      paintStroke(context, stroke, 0, true, cursor);
+      gesture.current = { pointer: event.pointerId, type: 'ink', began: performance.now(), layer, canvas: activeInk.current, context, stroke, cursor, separateInk };
     } else if (mode === 'ai') {
       const element = event.target.closest('[data-sticker]');
       if (!element) return;
@@ -61,7 +63,7 @@ export function Drawing({ layers, selected, mode, style, locked, onSelect, onStr
       };
       for (const sample of samples || []) append(point(sample, rect));
       append(next);
-      if (points.length > from + 1) paintStroke(current.context, current.stroke, from, true);
+      if (points.length > from + 1) paintStroke(current.context, current.stroke, from, true, current.cursor);
     } else {
       current.x = clamp(current.sticker.x + next[0] - current.start[0], W);
       current.y = clamp(current.sticker.y + next[1] - current.start[1], H);
@@ -76,12 +78,18 @@ export function Drawing({ layers, selected, mode, style, locked, onSelect, onStr
     gesture.current = null;
     onActive(false);
     if (current.type === 'ink') {
-      if (cancel) paintInk(current.canvas, current.layer.strokes);
-      else {
+      // A new artist's first stroke is previewed immediately, but committed
+      // onto their own layer. A cancelled gesture adds no empty layers.
+      if (cancel || current.separateInk) paintInk(current.canvas, current.layer.strokes);
+      if (!cancel) {
         const last = current.stroke.points.length - 1;
-        if (last) paintStroke(current.context, current.stroke, last);
-        current.canvas.finishedStroke = current.stroke;
-        onStroke(current.layer.id, current.stroke, performance.now() - current.began);
+        if (!current.separateInk) {
+          if (last || current.stroke.brush === 'glow' && current.stroke.tool === 'pen') {
+            paintStroke(current.context, current.stroke, last, false, current.cursor);
+          }
+          current.canvas.finishedStroke = current.stroke;
+        }
+        onStroke(current.layer.id, current.stroke, performance.now() - current.began, current.separateInk);
       }
     } else if (cancel) {
       Object.assign(current.element.style, { left: `${current.sticker.x / W * 100}%`, top: `${current.sticker.y / H * 100}%` });

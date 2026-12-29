@@ -1,5 +1,6 @@
 import { cleanTrace, localAssessment } from './assessment.js';
-import { artUrl, blankLayers, newId, reactions, roles, themes } from './shared.js';
+import { artUrl, blankLayers, brushes, H, newId, protectedInk, reactions, roles, spotCues, themes, W } from './shared.js';
+import { recordTurn } from './replay.js';
 
 export class Problem extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -72,6 +73,18 @@ export function invite(store, role, body) {
 
 const localStickers = new Set(['castle','whale','dragon','rocket','home','rainbow','star','bunny','flower'].map(artUrl));
 const number = (value, min, max, fallback = min) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+const sequence = value => Number.isSafeInteger(value) && value > 0 && value < 1e9 ? { order: value } : {};
+
+function spotAt(input, withCue) {
+  if (input == null) return null;
+  const { x, y, cue } = input;
+  if (!Number.isFinite(x) || x < 0 || x > W || !Number.isFinite(y) || y < 0 || y > H ||
+      (withCue && (typeof cue !== 'string' || !Object.hasOwn(spotCues, cue)))) {
+    throw new Problem(400, 'Choose a spot on the drawing.');
+  }
+  return { x: Math.round(x), y: Math.round(y), ...(withCue && { cue }) };
+}
+
 function normalizeLayers(state, layers) {
   if (!Array.isArray(layers) || layers.length > 45) throw new Problem(400, 'Too many layers. Remove a layer to continue.');
   const ids = new Set();
@@ -82,12 +95,16 @@ function normalizeLayers(state, layers) {
     if (layer.type === 'sticker') {
       const src = typeof layer.src === 'string' && localStickers.has(layer.src) ? layer.src : assetRef(state, layer.src, 'sticker');
       if (!src) throw new Problem(400, 'Sticker missing.');
-      return { ...base, type: 'sticker', src, x: number(layer.x, 0, 800), y: number(layer.y, 0, 600), w: number(layer.w, 36, 700, 180), rotation: number(layer.rotation, -360, 360, 0) };
+      return { ...base, type: 'sticker', src, x: number(layer.x, 0, W), y: number(layer.y, 0, H), w: number(layer.w, 36, 700, 180), rotation: number(layer.rotation, -360, 360, 0), ...sequence(layer.order) };
     }
     if (layer.type !== 'ink' || !Array.isArray(layer.strokes) || layer.strokes.length > 500) throw new Problem(400, 'Invalid layer or too many strokes.');
-    return { ...base, type: 'ink', strokes: layer.strokes.map((stroke) => {
+    return { ...base, type: 'ink', owner: typeof layer.owner === 'string' && isRole(layer.owner) ? layer.owner : undefined, strokes: layer.strokes.map((stroke) => {
       if (!Array.isArray(stroke?.points) || stroke.points.length > 2000) throw new Problem(400, 'Invalid brush stroke.');
-      return { tool: stroke.tool === 'erase' ? 'erase' : 'pen', color: /^#[0-9a-f]{6}$/i.test(stroke.color) ? stroke.color : '#8750db', width: number(stroke.width, 2, 60, 8), points: stroke.points.map((point) => [number(point?.[0], 0, 800), number(point?.[1], 0, 600)]) };
+      const tool = stroke.tool === 'erase' ? 'erase' : 'pen';
+      const brush = tool === 'pen' && typeof stroke.brush === 'string' && Object.hasOwn(brushes, stroke.brush) ? stroke.brush : 'pen';
+      return { tool, ...(brush !== 'pen' && { brush }), ...sequence(stroke.order),
+        color: typeof stroke.color === 'string' && /^#[0-9a-f]{6}$/i.test(stroke.color) ? stroke.color : '#8750db',
+        width: number(stroke.width, 2, 60, 8), points: stroke.points.map(point => [number(point?.[0], 0, W), number(point?.[1], 0, H)]) };
     }) };
   });
 }
@@ -105,8 +122,10 @@ export function cheer(store, role, id, body) {
     allowInteraction(work, role);
     const voice = assetRef(state, body.voice, 'audio', role);
     const reaction = Object.hasOwn(reactions, body.reaction) && typeof body.reaction === 'string' ? body.reaction : null;
-    if (!reaction && !voice) throw new Problem(400, 'Choose a reaction or record a comment.');
-    const item = { id: newId(), actor: role, at: now(), reaction, voice };
+    const spot = spotAt(body.spot, false);
+    const message = text(body.message, 120);
+    if (!reaction && !voice && !message) throw new Problem(400, 'Choose a reaction, write a message or record a comment.');
+    const item = { id: newId(), actor: role, at: now(), reaction, voice, ...(spot && { spot }), ...(message && { message }) };
     (work.cheers ??= []).push(item);
     notify(state, work, role, 'cheer', ['child']);
     return { id: item.id };
@@ -118,6 +137,23 @@ function checkedEdit(state, work, role, body) {
   if (body.revision !== work.revision) throw new Problem(409, 'Someone updated this drawing. Open the latest version first. Your draft is still here.');
   const layers = normalizeLayers(state, body.layers);
   const baseline = normalizeLayers(state, work.draft?.layers ?? work.layers);
+  // Replacing or dropping a layer must not bypass the eraser guard.
+  for (const old of baseline) {
+    if (!protectedInk(old, role)) continue;
+    const next = layers.find(item => item.id === old.id);
+    if (next?.type !== 'ink' || (old.owner && next.visible !== old.visible) ||
+        JSON.stringify(next.strokes) !== JSON.stringify(old.strokes)) {
+      throw new Problem(403, 'Draw on a new brush layer.');
+    }
+  }
+  // Derive authorship from the authenticated session, never a submitted role.
+  for (const layer of layers) {
+    if (layer.type !== 'ink') continue;
+    const old = baseline.find(item => item.type === 'ink' && item.id === layer.id);
+    const owner = layer.strokes.length && (old?.strokes.length ? old.owner : role);
+    if (owner) layer.owner = owner;
+    else delete layer.owner;
+  }
   const ink = comparable(baseline, 'ink') !== comparable(layers, 'ink');
   const sticker = comparable(baseline, 'sticker') !== comparable(layers, 'sticker');
   const oldIds = baseline.map(({ id }) => id);
@@ -160,12 +196,13 @@ export function autosave(store, role, id, body) {
       work.activity.colors = [...colors];
     }
     // A role change starts a new comparison from what this artist actually saw.
+    const checkpoint = work.draft && (work.draft.actor !== role || work.draft.checkpoint);
     if (work.draft && work.draft.actor !== role) {
       work.layers = work.draft.layers;
       work.preview = null;
     }
     const trace = combinedTrace(work, role, body, '');
-    work.draft = { actor: role, key: body.key, layers, trace, traceLength: trace.length };
+    work.draft = { actor: role, key: body.key, layers, trace, traceLength: trace.length, ...(checkpoint && { checkpoint: true }) };
     work.updated = now();
     return { revision: ++work.revision, traceLength: trace.length };
   });
@@ -183,6 +220,8 @@ export function save(store, role, id, body) {
     const kind = ['share', 'request', 'reply'].includes(body.kind) ? body.kind : 'save';
     if (kind === 'reply') parent(role);
     if (['share', 'request'].includes(kind) && role !== 'child') throw new Problem(403, 'Only the child can send this kind of invitation.');
+    if (body.spot && !['request', 'reply'].includes(kind)) throw new Problem(400, 'Only a handoff can include a drawing prompt.');
+    const spot = spotAt(body.spot, true);
     if (!changed && (!work.draft || switched || JSON.stringify(layers) === JSON.stringify(baseline)) && !voice && !note && kind === 'save') {
       return { revision: work.revision, unchanged: true };
     }
@@ -190,6 +229,8 @@ export function save(store, role, id, body) {
     const start = (!switched && work.preview) || assetRef(state, body.start, 'preview', role);
     const at = now();
     const event = { id: newId(), actor: role, kind, note, voice, start, preview, at, trace: combinedTrace(work, role, body, note) };
+    if (spot) event.spot = spot;
+    event.replay = recordTurn(baseline, layers, switched || work.draft?.checkpoint || !work.events.at(-1)?.replay);
     if (!Array.isArray(body.trace) || body.trace.length > 100) event.traceIncomplete = true;
     event.assessment = localAssessment({ ...work, layers: baseline }, layers, event);
     event.observation = event.assessment.observation;

@@ -1,4 +1,5 @@
-import { H, W } from './shared.js';
+import { brushes, H, W } from './shared.js';
+import { paintMaterial } from './brushes.js';
 
 const images = new Map();
 export function loadImage(src) {
@@ -18,9 +19,16 @@ function midpoint(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
 
 // Live ink and saved previews follow the same midpoint Bézier path.
 // While dragging, leave the last half segment open until the next sample.
-export function paintStroke(context, stroke, from = 0, live = false) {
+export function paintStroke(context, stroke, from = 0, live = false, cursor = {}) {
   const points = stroke.points;
   if (!points.length) return;
+  if (stroke.tool !== 'erase' && stroke.brush !== 'pen' && Object.hasOwn(brushes, stroke.brush)) {
+    paintMaterial(context, stroke, from, live, cursor);
+    // Finish the bright centre as one continuous line over the soft glow.
+    if (stroke.brush !== 'glow' || live) return;
+    stroke = { ...stroke, color: '#fffaff', width: Math.max(1, stroke.width * .33) };
+    from = 0;
+  }
   context.globalCompositeOperation = stroke.tool === 'erase' ? 'destination-out' : 'source-over';
   context.strokeStyle = context.fillStyle = stroke.color;
   context.lineWidth = stroke.width;

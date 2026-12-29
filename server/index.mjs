@@ -1,5 +1,6 @@
 import { createAccess } from './access.mjs';
 import { visibleWorks } from '../src/assessment.js';
+import { replayData } from '../src/replay.js';
 import { assessTurn } from './assessor.mjs';
 import { localGuide, toolAllowed } from '../src/localGuide.js';
 import { createServer } from 'node:http';
@@ -145,6 +146,8 @@ async function api(req, path) {
     const { works, settings: preferences, notices } = store.state;
     return { works: visibleWorks(works, role), assessing: role === 'child' ? [] : [...assessing], settings: role === 'child' ? childSettings(preferences) : preferences, notices: notices.filter(item => item.to === role), cloud };
   }
+  const replay = path.match(/^\/api\/works\/([\w-]+)\/replay$/);
+  if (req.method === 'GET' && replay) return replayData(findWork(store.state, replay[1]));
   if (req.method !== 'POST') throw new Problem(404, 'Endpoint not found.');
   if (path === '/api/media') {
     const kind = req.headers['x-doodle-kind'];

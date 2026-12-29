@@ -1,12 +1,15 @@
 import { useTranslation } from './display.js';
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Heart, Settings, History, BookOpen, Check, Brush, Redo2, Star, Lightbulb, Mic, ScanEye, WandSparkles, ArrowDown, ArrowUp, Eraser, Eye, EyeOff, Layers, Pencil, Plus, Save, Send, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { Heart, Settings, History, BookOpen, Check, Brush, Redo2, Star, Lightbulb, Mic, ScanEye, WandSparkles, ArrowDown, ArrowUp, Eraser, Eye, EyeOff, Layers, Pencil, Plus, Save, Send, Sparkles, Trash2, Undo2, MapPin, CirclePlay, X } from 'lucide-react';
+import { BrushPicker } from './BrushPicker.jsx';
+import { Replay, canReplay } from './Replay.jsx';
+import { SavedSpot, Spot, SpotPicker, SpotPrompts, suggestedSpot } from './Spots.jsx';
 import { CheerBar, CheerHistory, PopUp } from './Cheers.jsx';
 import { canvasLayers, useDraft } from './useDraft.js';
 import { api } from './api.js';
 import { makePreview } from './canvas.js';
 import { Drawing } from './Drawing.jsx';
-import { artUrl, avatars, blankLayers, colors, newId, roles } from './shared.js';
+import { artUrl, avatars, blankLayers, colors, newId, protectedInk, roles, spotCues } from './shared.js';
 import { Recorded, Speak, Voice } from './Voice.jsx';
 
 const eventNames = { invite: 'Sent an invitation', save: 'Saved a drawing', share: 'Shared a drawing', request: 'Invited a parent to draw', reply: 'Passed it back' };
@@ -21,6 +24,7 @@ export function Timeline({ work, child, onReview, locked }) {
     <time dateTime={event.at}>{new Date(event.at).toLocaleString(t.locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
     {event.note && <p>{event.kind === 'invite' || event.id === 'seed-story' ? t.preset(event.note) : event.note}</p>}
     <Recorded src={event.voice}/>
+    {event.spot && event.preview && <SavedSpot spot={event.spot} preview={event.preview}/>}
     {event.observation && <div className="observation"><Sparkles size={17}/><p>{event.observation}</p><Speak compact text={event.observation}/></div>}
     {!child && event.assessment && <button className="see-review" disabled={locked} onClick={() => onReview(event.id)}><ScanEye size={16}/>{t('Review this turn')}</button>}
     {event.preview && <details><summary>{t('See this drawing')}</summary><img src={event.preview} alt={`${t(roles[event.actor])}${t('’s drawing')}`} loading="lazy"/></details>}
@@ -29,6 +33,12 @@ export function Timeline({ work, child, onReview, locked }) {
 
 function controls(work, role, settings) {
   return { free: role !== 'child' || settings.free, ai: role !== 'child' || settings.ai, remaining: Math.max(settings.limit - work.used, 0) };
+}
+
+function preferredLayer(layers, mode, role) {
+  if (mode === 'ai') return layers.find(item => item.visible && item.type === 'sticker');
+  const ink = layers.filter(item => item.visible && item.type === 'ink');
+  return ink.findLast(item => !protectedInk(item, role)) || ink.at(-1);
 }
 
 export function Studio({ beforeLeave, parentTools, onReview, work, role, settings, cloud, onLock, onDirty, onUpdate, onToast }) {
@@ -58,8 +68,11 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   const permissions = controls(work, role, settings);
   const [tab, setTab] = useState(permissions.ai && !permissions.free ? 'ai' : 'free');
   const [layers, setLayers] = useState(() => canvasLayers(work));
-  const [selected, setSelected] = useState(() => canvasLayers(work).find(layer => layer.type === (tab === 'ai' ? 'sticker' : 'ink') && layer.visible)?.id);
-  const [style, setStyle] = useState({ tool: 'pen', color: '#8750db', width: 8 });
+  const [selected, setSelected] = useState(() => preferredLayer(canvasLayers(work), tab, role)?.id);
+  const [style, setStyle] = useState({ tool: 'pen', brush: 'pen', color: '#8750db', width: 8 });
+  const [spot, setSpot] = useState(null);
+  const [encouragement, setEncouragement] = useState('');
+  const order = useRef(0);
   const [note, setNote] = useState('');
   const [voice, setVoice] = useState(null);
   const [comment, setComment] = useState(null);
@@ -81,6 +94,15 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   const stopping = useRef(null);
   const operation = useRef(false);
   const current = layers.find(layer => layer.id === selected);
+  const protectedLayer = layer => protectedInk(layer, role);
+  function nextOrder() {
+    // Continue the ordering across layers when a draft is re-opened.
+    for (const layer of layers) {
+      const last = layer.type === 'ink' ? layer.strokes.at(-1) : layer;
+      order.current = Math.max(order.current, last?.order || 0);
+    }
+    return ++order.current;
+  }
   const activeMode = watching ? null : permissions[tab] ? tab : permissions.free ? 'free' : permissions.ai ? 'ai' : null;
   useEffect(() => {
     if (activeMode === 'ai') log('options', options);
@@ -92,8 +114,8 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     setLayers(latest);
     setHistory([]);
     setRedo([]);
-    setSelected(latest.find(item => item.id === selected && item.visible)?.id ??
-      latest.find(item => item.visible && item.type === (activeMode === 'ai' ? 'sticker' : 'ink'))?.id);
+    setSelected(latest.find(item => item.id === selected && item.visible && !protectedLayer(item))?.id ??
+      preferredLayer(latest, activeMode, role)?.id);
     traceOffset.current = next.draft?.actor === role ? next.draft.traceLength : 0;
     trace.current = trace.current.filter(item => item.kind === 'note');
     draft.current = null;
@@ -101,11 +123,11 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   useImperativeHandle(beforeLeave, () => async () => {
     try { await sync.flush(); }
     catch { return window.confirm(t('The drawing could not be saved. Leave and discard local changes?')); }
-    return !(note.trim() || voice || comment) || window.confirm(t('Leave without sending your story or recording?'));
+    return !(note.trim() || voice || comment || encouragement.trim()) || window.confirm(t('Leave without sending your story or recording?'));
   });
   useEffect(() => {
-    onDirty(sync.state !== 'idle' || Boolean(note.trim() || voice || comment));
-  }, [sync.state, note, voice, comment, onDirty]);
+    onDirty(sync.state !== 'idle' || Boolean(note.trim() || voice || comment || encouragement.trim()));
+  }, [sync.state, note, voice, comment, encouragement, onDirty]);
   async function downloadDraft() {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await makePreview(layers));
@@ -121,7 +143,10 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     setRedo([]);
     sync.schedule(next);
   }
-  function edit(id, patch) { change(layers.map(layer => layer.id === id ? { ...layer, ...patch } : layer), id); }
+  function edit(id, patch) {
+    change(layers.map(layer => layer.id === id
+      ? { ...layer, ...patch, ...(layer.type === 'sticker' && { order: nextOrder() }) } : layer), id);
+  }
   function undo(forward = false) {
     const previous = (forward ? redo : history).at(-1);
     if (!previous) return;
@@ -135,14 +160,15 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     sync.schedule(previous.layers);
   }
   function setMode(mode) {
-    if (current?.type !== (mode === 'ai' ? 'sticker' : 'ink') || !current.visible) setSelected(layers.find(layer => layer.visible && layer.type === (mode === 'ai' ? 'sticker' : 'ink'))?.id);
+    if (current?.type !== (mode === 'ai' ? 'sticker' : 'ink') || !current.visible || protectedLayer(current)) setSelected(preferredLayer(layers, mode, role)?.id);
     setTab(mode);
     setError('');
   }
-  function addInk(tool = 'pen') {
+  function addInk(tool = 'pen', stroke) {
     if (layers.length >= 45) return setError('You can have up to 45 layers.');
     const [layer] = blankLayers();
     layer.name = `Brush layer ${layers.filter(item => item.type === 'ink').length + 1}`;
+    if (stroke) { layer.owner = role; layer.strokes.push(stroke); }
     change([...layers, layer], layer.id);
     setStyle(old => ({ ...old, tool }));
     setTab('free');
@@ -151,7 +177,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     if (layers.length + stickers.length > 45) throw new Error(t('You can have up to 45 layers. Remove one first.'));
     log('stickers', stickers.map(item => item.name).join(', '));
     stickers.forEach(() => sync.track({ kind: 'sticker' }));
-    const additions = stickers.map((sticker, index) => ({ ...sticker, id: newId(), type: 'sticker', visible: true, x: stickers.length > 1 ? 240 + index * 200 : 390, y: index % 2 ? 228 : 340, w: stickers.length > 1 ? 250 : 205, rotation: 0 }));
+    const additions = stickers.map((sticker, index) => ({ ...sticker, id: newId(), order: nextOrder(), type: 'sticker', visible: true, x: stickers.length > 1 ? 240 + index * 200 : 390, y: index % 2 ? 228 : 340, w: stickers.length > 1 ? 250 : 205, rotation: 0 }));
     const inkStart = layers.findLastIndex(item => item.type === 'ink');
     const at = inkStart < 0 ? layers.length : inkStart;
     change([...layers.slice(0, at), ...additions, ...layers.slice(at)], additions[0].id);
@@ -236,18 +262,18 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
       setQuestion(null);
     });
   }
-  function persist(kind) {
+  function persist(kind, target = null) {
     run('Saving your drawing…', async () => {
       stopping.current?.();
       const base = await sync.flush();
-      const signature = JSON.stringify([base.revision, layers, note, kind, trace.current]);
+      const signature = JSON.stringify([base.revision, layers, note, kind, target, trace.current]);
       if (saveAttempt.current?.signature !== signature || saveAttempt.current.blob !== voice) saveAttempt.current = { signature, blob: voice, key: newId() };
       const attempt = saveAttempt.current;
       if (voice && !attempt.voice) attempt.voice = (await api(role, '/api/media', voice, 'audio')).url;
       const switched = base.draft && base.draft.actor !== role;
       if ((!base.preview || switched) && !attempt.start) attempt.start = (await api(role, '/api/media', await makePreview(switched ? base.draft.layers : base.layers), 'preview')).url;
       if (!attempt.preview) attempt.preview = (await api(role, '/api/media', await makePreview(layers), 'preview')).url;
-      const response = await api(role, endpoint('save'), { key: attempt.key, revision: base.revision, layers, note, voice: attempt.voice, preview: attempt.preview, start: attempt.start, trace: trace.current, traceOffset: traceOffset.current, kind });
+      const response = await api(role, endpoint('save'), { key: attempt.key, revision: base.revision, layers, note, voice: attempt.voice, preview: attempt.preview, start: attempt.start, trace: trace.current, traceOffset: traceOffset.current, kind, spot: target });
       if (response.unchanged) {
         onToast('Already saved. No new changes.'); return;
       }
@@ -256,7 +282,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
       sync.acknowledge(latest);
       setLayers(canvasLayers(latest));
       setRedo([]);
-      setHistory([]); setNote(''); setVoice(null);
+      setHistory([]); setNote(''); setVoice(null); setSpot(null);
       trace.current = []; traceOffset.current = 0; draft.current = null;
       setIdea(''); setDetail(''); setQuestion(null); setHint(null); setSource(''); setIdeaVoice(null);
       setPanel(null);
@@ -265,17 +291,25 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     });
   }
 
-  const changeable = (layer) => layer?.type === 'ink' ? permissions.free : layer?.type === 'sticker' && permissions.ai;
+  const changeable = (layer) => layer?.type === 'ink' ? permissions.free && !protectedLayer(layer) : layer?.type === 'sticker' && permissions.ai;
+  const canToggle = layer => changeable(layer) || (permissions.free && layer.type === 'ink' && !layer.owner);
   const allowedGeneration = role !== 'child' || permissions.remaining > 0;
   const chooseLayer = layer => { setSelected(layer.id); if (changeable(layer)) setTab(layer.type === 'ink' ? 'free' : 'ai'); };
 
 
-  const board = (<Drawing layers={layers} mode={activeMode} selected={selected} style={style} locked={Boolean(busy || recording || !activeMode)} onSelect={setSelected} onActive={active => { sync.setDrawing(active); setDragging(active); onLock(active); }} commitActive={stopping} onStroke={(id, stroke, ms) => {
-          const layer = layers.find(item => item.id === id);
-          if (layer.strokes.length >= 500) { setError('This layer is full. Add a brush layer.'); setLayers([...layers]); return; }
-          sync.track({ kind: stroke.tool, color: stroke.color, ms });
-          edit(id, { strokes: [...layer.strokes, stroke] });
-        }} onMove={edit}/>);
+  function finishStroke(id, stroke, ms, separate) {
+    if (!stroke) return setError('This layer is full. Add a brush layer.');
+    if (separate && layers.length >= 45) return setError('You can have up to 45 layers.');
+    stroke.order = nextOrder();
+    sync.track({ kind: stroke.tool, color: stroke.color, ms });
+    if (separate) addInk('pen', stroke);
+    else edit(id, { owner: role, strokes: [...layers.find(item => item.id === id).strokes, stroke] });
+  }
+  const board = <Drawing layers={layers} mode={activeMode} selected={selected} style={style}
+    locked={Boolean(busy || recording || !activeMode)} onSelect={setSelected}
+    separateInk={protectedLayer(current)} onProtected={() => onToast('The other artist’s lines are protected.')}
+    onActive={active => { sync.setDrawing(active); setDragging(active); onLock(active); }}
+    commitActive={stopping} onStroke={finishStroke} onMove={edit}/>;
   const transforms = current?.type === 'sticker' && permissions.ai && <div className="transforms">
     <label className="range">{t('Size')} <input aria-label={t('Sticker size')} type="range" min="36" max="700" value={current.w} onChange={event => edit(current.id, { w: Number(event.target.value) })}/></label>
                 <label className="range">{t('Rotate')} <input aria-label={t('Sticker rotation')} type="range" min="-360" max="360" value={current.rotation} onChange={event => edit(current.id, { rotation: Number(event.target.value) })}/></label>
@@ -286,7 +320,15 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
               <button type="button" onClick={() => addInk()}><Plus size={18}/>{t('Brush layer')}</button>
               <label className="range">{t('Brush size')}<input type="range" min="2" max="45" value={style.width} onChange={event => setStyle({ ...style, width: Number(event.target.value) })}/></label>
             </>}
-            <ul>{[...layers].reverse().map(layer => <li key={layer.id}><button type="button" className="layer-name" aria-pressed={selected === layer.id} onClick={() => chooseLayer(layer)}>{t(layer.name)}</button><button type="button" className="icon" disabled={!changeable(layer)} aria-label={`${layer.visible ? t('Hide') : t('Show')} ${t(layer.name)}`} onClick={() => edit(layer.id, { visible: !layer.visible })}>{layer.visible ? <Eye size={16}/> : <EyeOff size={16}/>}</button></li>)}</ul>
+            {layers.some(protectedLayer) && <small>{t('The other artist’s lines are protected.')}</small>}
+            <ul>{[...layers].reverse().map(layer => <li key={layer.id}>
+              <button type="button" className="layer-name" aria-pressed={selected === layer.id}
+                disabled={protectedLayer(layer)} onClick={() => chooseLayer(layer)}>
+                {layer.owner && avatars[layer.owner]} {t(layer.name)}
+              </button>
+              <button type="button" className="icon" disabled={!canToggle(layer)} aria-label={`${layer.visible ? t('Hide') : t('Show')} ${t(layer.name)}`}
+                onClick={() => edit(layer.id, { visible: !layer.visible })}>{layer.visible ? <Eye size={16}/> : <EyeOff size={16}/>}</button>
+            </li>)}</ul>
             {current && changeable(current) && <>
               <div className="row"><button type="button" className="icon" aria-label={t('Move layer up')} disabled={layers.at(-1) === current} onClick={() => shift(1)}><ArrowUp size={17}/></button><button type="button" className="icon" aria-label={t('Move layer down')} disabled={layers[0] === current} onClick={() => shift(-1)}><ArrowDown size={17}/></button><button type="button" className="icon" aria-label={t('Delete layer')} onClick={() => change(layers.filter(layer => layer.id !== selected), null)}><Trash2 size={16}/></button></div>
             </>}
@@ -326,31 +368,51 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   const status = <>{busy && <p role="status">{t(busy)}</p>}{error && <p role="alert" className="error">{t(error)}</p>}</>;
   const saveButton = <button type="button" aria-label={t('Save drawing')} disabled={locked} onClick={() => persist('save')}><Save size={21}/>{t('Save')}</button>;
   const timeline = <Timeline locked={locked} work={work} child={child} onReview={onReview}/>;
-  function pickTool(tool) {
+  function pickTool(tool, brush = style.brush) {
     setMode('free');
-    setStyle({ ...style, tool });
+    setStyle({ ...style, tool, brush });
     if (!layers.some(layer => layer.type === 'ink' && layer.visible)) addInk(tool);
   }
-  const message = work.events.findLast(event => event.actor !== role && (event.voice || event.note))
+  function pickBrush(name) {
+    pickTool('pen', name);
+    setPanel(null);
+  }
+  function markDrawing() {
+    setError('');
+    setSpot({ ...suggestedSpot(layers), cue: 'draw' });
+    setPanel('Draw here');
+  }
+  const last = work.events.at(-1);
+  const incoming = !solo && last?.kind === (child ? 'reply' : 'request') ? last : null;
+  const message = incoming || work.events.findLast(event => event.actor !== role && (event.voice || event.note))
     || work.events.find(event => event.kind === 'invite');
-  const storyText = !message || message.kind === 'invite' || message.id === 'seed-story'
+  const storyText = incoming && !incoming.note ? t(spotCues[incoming.spot?.cue] || 'Your turn to draw!')
+    : !message || message.kind === 'invite' || message.id === 'seed-story'
     ? t.preset(message?.note || work.invitation) : message.note || t.preset(work.invitation);
   const recipient = child ? t('Ask a parent to draw') : t('Send back to child');
   const sender = message?.actor || work.creator;
+  const replayable = work.events.some(canReplay);
+  const replayButton = <button type="button" className="replay-link" aria-label={t('Replay')} disabled={locked || !replayable}
+    title={replayable ? t('Drawing replay') : t('Save a turn to start a replay.')} onClick={() => setPanel('Drawing replay')}>
+    <CirclePlay/><span>{t('Replay')}</span>
+  </button>;
   return <>
     <div className="playroom">
       <section className="paper">
         <div className="paper-head">
           <h1 title={t.preset(work.title)}>{t.preset(work.title)}</h1>
-          {message?.note !== '' && <Speak compact text={storyText}/>}
+          {(incoming || message?.note !== '') && <Speak compact text={storyText}/>}
           <div className={'sync ' + sync.state} role="status">
             {sync.state === 'idle' && <Check/>}
             {sync.state === 'idle' ? (work.draft ? t('Autosaved') : t('Saved')) : sync.state === 'saving' ? t('Saving…') : t('Not saved')}
           </div>
-          {!watching && <div className="history">
+          <div className="history">
+            {replayButton}
+            {!watching && <>
             <button aria-label={t('Undo')} disabled={locked || !history.length} onClick={() => undo()}><Undo2/><span>{t('Undo')}</span></button>
             <button aria-label={t('Redo')} disabled={locked || !redo.length} onClick={() => undo(true)}><Redo2/><span>{t('Redo')}</span></button>
-          </div>}
+            </>}
+          </div>
         </div>
         {sync.problem && <div className="desk-alert error row" role="alert">{t(sync.problem.message)}
           {sync.problem.status !== 409 && <button onClick={() => sync.flush().catch(() => {})}>{t('Retry autosave')}</button>}
@@ -360,6 +422,8 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
         <div className="canvas-space">
           <div className="paper-edge">
             {board}
+            {incoming?.spot && !dragging && !history.length && work.draft?.actor !== role &&
+              <Spot spot={incoming.spot}><span role="status" className="handoff-prompt">{avatars[sender]} {t(spotCues[incoming.spot.cue])}</span></Spot>}
             {child && !solo && <PopUp work={work}/>}
             {!watching && activeMode === 'free' && (!current?.visible || current.type !== 'ink') &&
               <button className="resume-ink" disabled={locked} onClick={() => pickTool('pen')}><Pencil/>{t('Keep drawing')}</button>}
@@ -369,8 +433,10 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
           <button disabled={locked} aria-label={t('Our story')} onClick={() => setPanel('Our story')}>
             <History/><strong>{t('Our story')}</strong><span>{avatars[sender]} {storyText}</span>
           </button>
-          {!child && !solo && <button disabled={locked} onClick={() => setPanel('Cheer')}><Heart/>{t('Cheer')}</button>}
-          {parentTools && <button disabled={locked} onClick={() => setPanel('Parent tools')}><Settings/>{t('Parent tools')}</button>}
+          {!solo && <button className="marker-link" type="button" disabled={locked} aria-label={t('Draw here')}
+            onClick={markDrawing}><MapPin/>{t('Draw here')}</button>}
+          {!child && !solo && <button className="cheer-link" disabled={locked} onClick={() => setPanel('Cheer')}><Heart/>{t('Cheer')}</button>}
+          {parentTools && <button className="tools-link" aria-label={t('Parent tools')} title={t('Parent tools')} disabled={locked} onClick={() => setPanel('Parent tools')}><Settings/><strong>{t('Parent tools')}</strong></button>}
           {child && !solo && <button className="share" aria-label={t('Show Mom and Dad · Share with parents')} disabled={locked} onClick={() => persist('share')}><Send/>{t('Show Mom and Dad')}</button>}
         </div>
       </section>
@@ -385,6 +451,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
             </div>
             {!activeMode && <small>{t('Look at the picture or listen to the story.')}</small>}
             {activeMode === 'free' && <>
+              <BrushPicker style={style} onPick={pickBrush} onMore={() => setPanel('All brushes')}/>
               <h2>{t('Colors')}</h2>
               <div className="paints">{colors.map(([color, label]) => <button key={color} aria-label={t(label)} aria-pressed={style.color === color && style.tool === 'pen'} style={{ '--paint': color }} onClick={() => setStyle({ ...style, tool: 'pen', color })}><Check/></button>)}</div>
               <h2>{t('Brush size')}</h2>
@@ -410,14 +477,28 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     </div>
     {!panel && (busy || error) && <div className="desk-alert">{status}</div>}
     {panel && <DeskPanel title={panel} locked={locked} onDone={() => setPanel(null)}>
+      {panel === 'All brushes' && <BrushPicker style={style} onPick={pickBrush}/>}
+      {panel === 'Drawing replay' && <Replay work={work} role={role}/>}
+      {panel === 'Draw here' && spot && <>
+        <SpotPicker spot={spot} layers={layers} onChange={setSpot} disabled={locked}/>
+        <SpotPrompts spot={spot} onChange={setSpot} disabled={locked}/>
+        <details className="pin-story" open={Boolean(recording || note.trim() || voice) || undefined}>
+          <summary><BookOpen size={16}/>{t('Add a story or voice note')}</summary>{story}
+        </details>
+        <button className="primary pin-send" type="button" disabled={locked} onClick={() => persist(child ? 'request' : 'reply', spot)}>
+          <Send size={20}/>{child ? t('Send to parents') : t('Send to artist')}
+        </button>
+      </>}
       {panel === 'Our story' && <>
+        {replayable && replayButton}
         <p>{avatars[sender]} {t(roles[sender])} · {storyText}</p>
         <Recorded src={message?.voice}/>
-        {!solo && <CheerHistory work={work}/>}
+        {!solo && <CheerHistory work={work} layers={layers}/>}
         {timeline}
       </>}
       {panel === 'Parent tools' && parentTools}
-      {panel === 'Cheer' && <CheerBar {...{ work, role, locked, run, onUpdate, onToast }} recording={recording === 'cheer'} audio={comment} setAudio={setComment} onLock={value => lock('cheer', value)}/>}
+      {panel === 'Cheer' && <CheerBar {...{ work, role, layers, locked, run, onUpdate, onToast }} recording={recording === 'cheer'}
+        audio={comment} setAudio={setComment} message={encouragement} setMessage={setEncouragement} onLock={value => lock('cheer', value)}/>}
       {panel === 'Layers' && layerPanel}
       {panel === 'Tell a story' && story}
       {panel === 'Make stickers' && <><small>{online ? t('Online AI') : t('Local stickers')}</small>{maker}</>}
@@ -438,12 +519,13 @@ function DeskPanel({ title, locked, onDone, children }) {
     node.showModal();
     return () => node.close();
   }, []);
-  return <dialog className="desk-panel" ref={dialog} aria-labelledby="desk-title"
+  const cancel = title === 'Draw here';
+  return <dialog className="desk-panel" data-panel={title} ref={dialog} aria-labelledby="desk-title"
     onCancel={event => { event.preventDefault(); if (!locked) onDone(); }}>
     <div className="section-title"><h2 id="desk-title">{t(title)}</h2>
-      <button disabled={locked} onClick={onDone}><Check size={18}/>{t('Done')}</button>
+      <button disabled={locked} onClick={onDone}>{cancel ? <X size={18}/> : <Check size={18}/>}{cancel ? t('Cancel') : t('Done')}</button>
     </div>
-    <div className="desk-content">{children}</div>
+    <div className="desk-content" key={title}>{children}</div>
   </dialog>;
 }
 

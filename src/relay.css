@@ -1,0 +1,223 @@
+/* The samples and the drawing use the same renderer. Keep the entire palette
+   within the original one-screen desk, including horizontal phones. */
+.brush-strip,.brush-library { display:grid; gap:6px; min-width:0; grid-template-columns:repeat(4,minmax(0,1fr)) .71fr }
+.brush-library { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+.family-app .brush-swatch,.family-app .brush-more {
+  position:relative; flex-direction:column; padding:5px 2px; gap:2px; border:1.5px solid #e3d8ee;
+  min-width:0; min-height:clamp(46px,7.4dvh,72px); background:#fffdfb; border-radius:13px;
+  font-size:calc(clamp(11px,.93vw,14px) * var(--font)); font-weight:750;
+}
+.family-app .brush-swatch[aria-pressed=true] { color:#592590; background:#f5edff; border-color:#8539bd; box-shadow:inset 0 0 0 1px #8539bd }
+.brush-swatch>svg { position:absolute; top:2px; right:2px; background:#823bbe; color:white; border-radius:50%; padding:1.5px }
+.brush-swatch canvas { width:95%; height:auto; max-height:35px; border-radius:9px; pointer-events:none }
+.brush-swatch canvas.on-dark { background:#735f87 }
+.brush-swatch span { max-width:100%; line-height:1.2; overflow-wrap:anywhere }
+.family-app .brush-more { color:#7037a6; background:#f5efff; border-color:#e7dbf6 }
+.family-app .brush-library .brush-swatch { min-height:86px; gap:6px; padding:10px 4px; font-size:1rem }
+.brush-library .brush-swatch>svg { width:18px; height:18px; padding:3px; right:4px; top:4px }
+.family-app .paper-head .history button { padding-inline:9px }
+.family-app .replay-link { background:#faf6ff; border-color:#bea1e4; color:#6930a7 }
+.desk-links .marker-link { background:#ffebf3; color:#8a2356; border-color:#facadd }
+.desk-links .marker-link svg { color:#c23c79 }
+.desk-links .cheer-link { background:#fff2c6; color:#704414; border-color:#f5dd94 }
+.desk-links .cheer-link svg { color:#cc7033 }
+.desk-links .tools-link strong { font-weight:650 }
+.family-app .desk-links .share { background:#ebdcff; border-color:#d4b9f0; color:#612795 }
+.family-app .desk-links .share svg { color:#783cae }
+.family-app .desk-links .marker-link:enabled:hover { background:#fbd7e7 }
+
+/* The same 800 × 600 coordinate space is used by all read-only views. */
+.art-frame,.paper-edge { container-type:inline-size }
+.art-frame {
+  position:relative; width:100%; aspect-ratio:4/3; border-radius:16px; background:white;
+  box-shadow:0 0 0 1.5px var(--edge); isolation:isolate;
+}
+.artwork { position:absolute; inset:0; overflow:hidden; border-radius:inherit; pointer-events:none }
+.artwork canvas,.artwork img { display:block; position:absolute; max-width:none; margin:0; border:0; border-radius:0 }
+.artwork canvas,.artwork img.artwork-preview { inset:0; width:100%; height:100% }
+.artwork canvas { pointer-events:none }
+.artwork img { user-select:none; -webkit-user-drag:none }
+.spot {
+  position:absolute; width:0; height:0; color:#a21e57; z-index:3;
+  pointer-events:none; user-select:none; --offset:clamp(7px,1.4cqw,11px);
+}
+.spot-ring {
+  position:absolute; width:calc(2 * var(--offset)); aspect-ratio:1; transform:translate(-50%,-50%);
+  background:white; border:3px solid #e14680; border-radius:50%; box-shadow:0 0 0 3px #f76ba33b,0 2px 4px #632f5022;
+}
+.spot-tag {
+  display:flex; align-items:center; justify-content:center; gap:6px; padding:7px 10px; border-radius:15px;
+  position:absolute; width:max-content; max-width:min(210px,55cqw); bottom:calc(var(--offset) + 7px);
+  background:#fff5f9; color:#8c214f; border:1.5px solid #f29abb; font-weight:750;
+  font-size:calc(clamp(12px,3.3cqw,16px) * var(--font)); line-height:1.3; box-shadow:0 3px 10px #631d441a;
+  overflow-wrap:anywhere;
+}
+.spot-center .spot-tag { left:0; transform:translateX(-50%) }
+.spot-left .spot-tag { left:-3px }
+.spot-right .spot-tag { right:-3px }
+.spot-tag::after { content:""; position:absolute; width:2px; height:7px; bottom:-8px; background:#d93772 }
+.spot-left .spot-tag::after { left:2px }
+.spot-right .spot-tag::after { right:2px }
+.spot.below .spot-tag { bottom:auto; top:calc(var(--offset) + 7px) }
+.spot.below .spot-tag::after { bottom:auto; top:-8px }
+.spot-tag>svg { width:20px; height:20px; fill:#e14680; color:#e14680 }
+.spot-tag:has(>svg) { background:#fff; padding:6px; border-radius:18px }
+.pinned-cheer { display:flex; gap:6px; align-items:center }
+.paper-edge:has(.pinned-cheer)>.spot:has(.handoff-prompt) { display:none }
+.pinned-cheer img,.pinned-cheer svg { width:26px; height:26px; flex:none }
+.pinned-cheer [role=img] { font-size:1.4em }
+.pinned-cheer>span:last-child,.pop-cheer>span:last-child {
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere;
+}
+.pop-cheer { max-width:85%; font-size:calc(clamp(14px,3cqw,21px) * var(--font)) }
+.pop-cheer>svg { flex:none }
+.spot-picker { display:grid; justify-items:center; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.spot-picker p { display:flex; align-items:center; gap:6px; font-size:.95rem; color:#634573; font-weight:650 }
+.spot-picker .art-frame { width:min(100%,58dvh) }
+.family-app button.spot-hit,.family-app button.spot-hit:enabled:hover,.family-app button.spot-hit:enabled:active {
+  position:absolute; inset:0; width:100%; height:100%; transform:none; touch-action:none; cursor:crosshair;
+  padding:0; border:0; border-radius:inherit; background:transparent; -webkit-tap-highlight-color:transparent;
+}
+.spot-prompts { display:grid; gap:7px; grid-template-columns:repeat(3,minmax(0,1fr)) }
+.family-app .spot-prompts button {
+  flex-direction:column; gap:6px; font-size:.91rem; font-weight:700; padding:9px 5px; color:#683555; background:#fffafa;
+}
+.spot-prompts button:nth-child(2) svg { color:#5554ae }
+.spot-prompts button:nth-child(3) svg { color:#bf741f }
+.family-app .spot-prompts button[aria-pressed=true],.family-app .pin-toggle[aria-pressed=true] {
+  background:#ffebf2; color:#932357; border-color:#d73b7d; box-shadow:inset 0 0 0 1px #d73b7d;
+}
+.desk-panel[data-panel="Draw here"] { width:min(560px,calc(94vw / var(--ui))) }
+.pin-story summary,.saved-spot summary { cursor:pointer; color:#743b98 }
+.pin-story svg,.saved-spot summary svg { vertical-align:middle; margin-right:5px }
+.pin-story .flat { margin-top:8px }
+.family-app .pin-send { min-height:48px }
+.cheer-bar .pin-toggle { justify-self:stretch }
+.cheer-bar .spot-picker .art-frame { width:min(100%,47dvh) }
+.written-cheer { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px }
+.cheer-bar .cheer-sent { text-align:center; color:#126545; font-weight:700 }
+.cheer-log { max-height:none; overflow:visible }
+.cheer-log>div { flex-wrap:wrap; min-width:0; background:#fff5f9 }
+.cheer-log>div:has(details) { width:100% }
+.cheer-log>div:has(details[open]) { padding-bottom:18px }
+.cheer-log>div p { flex:1 1 180px; font-size:.96rem; overflow-wrap:anywhere; min-width:0 }
+.cheer-log .saved-spot[open] { flex:1 1 100% }
+.saved-spot .art-frame { margin:8px auto; width:min(100%,340px) }
+.saved-spot .artwork img { margin:0; border-radius:0; border:0 }
+
+/* Player controls and the saved-turn strip are separate from the editable desk. */
+.desk-panel[data-panel="Drawing replay"] { width:min(650px,calc(94vw / var(--ui))) }
+.desk-panel[data-panel="Drawing replay"] .desk-content { padding-block:14px; align-content:start }
+.replay { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+.replay-heading,.scrubber,.player-controls,.replay-reel { display:flex; align-items:center; gap:10px }
+.replay-heading { justify-content:center; flex-wrap:wrap; color:#674875; font-weight:650 }
+.replay-heading strong { padding:5px 12px; border-radius:20px; background:#f3e5ff; color:#5e3088 }
+.replay-heading strong[data-actor=child] { background:#fff1bf; color:#7a4717 }
+.replay-frame { width:min(100%,calc(64dvh / var(--ui))); justify-self:center; box-shadow:0 0 0 1.5px #d9c9ed,0 5px 18px #5d387514 }
+.replay:has(.replay-reel) .replay-frame { width:min(100%,calc(58dvh / var(--ui))) }
+.scrubber { font-size:.84rem; color:#675273; font-variant-numeric:tabular-nums; font-weight:650 }
+.scrubber input { flex:1; min-width:0; margin:0; height:26px; cursor:pointer }
+.player-controls { justify-content:center; gap:8px }
+.family-app .player-controls button { height:44px; min-height:44px; min-width:44px; padding:0 10px; font-size:.92rem }
+.family-app .player-controls button.primary { border-radius:50%; min-width:52px; height:52px; background:#853cbd; border:none }
+.player-controls button:disabled { opacity:.38 }
+.replay-notes:empty { display:none }
+.replay-notes { display:grid; gap:6px; justify-items:center; text-align:center; padding:9px 12px; border-radius:14px; background:#fcf4ff }
+.replay-notes p { max-width:100%; overflow-wrap:anywhere }
+.replay-notes>* { min-width:0; max-width:100% }
+.replay-reel { align-items:stretch; padding:4px; overflow-x:auto; overscroll-behavior-inline:contain; gap:8px }
+.family-app .replay-reel button { flex:none; width:106px; flex-direction:column; padding:5px; gap:4px; font-size:.85rem; border-radius:12px }
+.replay-reel img { width:100%; height:auto; aspect-ratio:4/3; background:white; border-radius:8px; border:1px solid #eadfeb }
+.family-app .replay-reel button[aria-pressed=true] { background:#eee1ff; outline:2px solid var(--accent); outline-offset:-2px }
+.desk-panel .replay-link { justify-self:stretch }
+@media (max-height:820px) {
+  .family-app .replay-reel button { flex-direction:row; width:auto; gap:8px; padding:4px 10px 4px 4px }
+  .replay-reel img { width:48px }
+  .replay { gap:8px }
+  .desk-panel[data-panel="Drawing replay"] .desk-content { padding-block:10px }
+}
+
+/* Fall back to compact samples before taking space from the drawing. */
+@media(max-height:790px), (max-width:1100px) {
+  .family-app .drawing-tools h2 { display:none }
+  .family-app .brush-strip { gap:5px }
+  .family-app .brush-strip button { min-height:48px }
+}
+@media(max-width:1150px) {
+  .paper-head .history span { display:none }
+  .family-app .paper-head .history button { padding-inline:8px }
+}
+@media(max-width:920px) and (min-height:601px), (max-width:760px) and (min-height:561px), (max-aspect-ratio:1/1) {
+  .family-app .brush-strip button { min-height:42px; padding:4px 2px }
+  .brush-strip canvas { width:min(78%,98px); max-height:26px }
+  .brush-strip .brush-more { flex-direction:row }
+  .family-app .desk-links button { gap:4px; padding-inline:5px }
+}
+@media(max-width:610px), (max-height:600px) {
+  .history { gap:4px }
+  .family-app .paper-head .history button { padding:2px 6px; min-height:36px }
+  .family-app .desk-links button { padding:3px 5px; gap:3px; font-size:calc(13px * var(--font)) }
+  .family-app .desk-links .tools-link { flex:0 0 36px }
+  .family-app .desk-links .tools-link strong { display:none }
+  .family-app .desk-links .tools-link svg { display:block }
+  .family-app .brush-strip button { min-height:39px; gap:0; padding:1px 2px; font-size:calc(11px * var(--font)); border-radius:10px }
+  .brush-strip button canvas { max-height:21px; max-width:80px }
+  .brush-strip .brush-more { flex-direction:column }
+  .brush-strip .brush-swatch>svg { width:11px; height:11px; top:1px; right:1px }
+}
+@media(max-height:710px) and (max-width:760px), (max-height:600px) {
+  .family-app .kit .brush-strip button:nth-child(n) { min-height:32px; padding:1px }
+  .brush-strip button span { display:none }
+  .brush-strip button canvas { max-height:26px; width:88% }
+}
+@media(max-width:465px), (max-height:600px) {
+  .family-app .desk-links button { font-size:calc(12px * var(--font)); padding-inline:3px }
+  .family-app .desk-links button:not(.tools-link) svg { display:none }
+  .family-app .paper-head h1 { flex:1 }
+  .paper-head .history button svg { width:19px }
+  .brush-strip .brush-swatch span { font-size:calc(10px * var(--font)) }
+  .desk-panel .desk-content { padding:13px; gap:10px }
+  .desk-panel .section-title { padding:10px 13px }
+  .family-app .player-controls button { min-width:40px; min-height:40px; height:40px; padding-inline:6px }
+  .player-controls { gap:6px }
+  .family-app .player-controls button.primary { height:48px; min-width:48px }
+  .family-app .brush-library .brush-swatch { font-size:.83rem; min-height:74px }
+  .brush-library { gap:7px }
+}
+@media(max-width:365px), (max-height:385px) {
+  .family-app .desk-links button { font-size:11px }
+  .family-app .desk-links .tools-link { flex-basis:30px }
+  .brush-strip .brush-swatch span { display:none }
+  .family-app .brush-strip button { min-height:32px }
+  .family-app .brush-library .brush-swatch { padding-inline:2px; font-size:min(.85rem,14px) }
+}
+@media(max-height:600px) and (orientation:landscape) {
+  .family-app .brush-strip button { min-height:32px }
+  .family-app .kit .paints button { min-height:31px }
+  .family-app .kit .paints button::before { width:min(84%,26px) }
+}
+
+/* On a landscape phone the picture and its controls need to be visible at
+   the same time. Longer stories can scroll beside the picture. */
+@media(max-height:540px) and (min-width:500px) and (orientation:landscape) {
+  .desk-panel:is([data-panel="Drawing replay"],[data-panel="Draw here"]) { width:min(880px,calc(94vw / var(--ui))) }
+  .desk-panel:is([data-panel="Drawing replay"],[data-panel="Draw here"]) .section-title { padding-block:6px }
+  .replay,.desk-panel[data-panel="Draw here"] .desk-content {
+    grid-template-columns:minmax(0,1fr) minmax(min(240px,58%),1.1fr); gap:7px 14px; align-content:start;
+  }
+  .replay>:not(.replay-frame),.desk-panel[data-panel="Draw here"] .desk-content>:not(.spot-picker) { grid-column:2 }
+  .replay .replay-frame,.spot-picker:has(+.spot-prompts) {
+    grid-column:1; grid-row:1 / span 5; align-self:start; position:sticky; top:0;
+  }
+  .replay .replay-frame,.replay:has(.replay-reel) .replay-frame { width:min(100%,calc(90dvh / var(--ui))) }
+  .replay-heading { font-size:.85rem; gap:5px }
+  .replay-heading strong { padding:4px 8px }
+  .player-controls { gap:4px }
+  .family-app .player-controls button { padding-inline:4px }
+  .replay-notes { padding:5px; font-size:.9rem }
+  .spot-picker p { font-size:.8rem }
+  .spot-picker .art-frame { width:min(100%,calc(71dvh / var(--ui))) }
+  .spot-prompts { gap:4px }
+  .family-app .spot-prompts button { font-size:.77rem; padding:5px 2px; gap:3px }
+  .pin-story summary { font-size:.9rem }
+}

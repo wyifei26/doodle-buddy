@@ -10,6 +10,7 @@ import './style.css';
 import './family.css';
 import './parent.css';
 import './studio.css';
+import './relay.css';
 
 function restored(key, child) {
   try {

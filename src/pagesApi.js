@@ -4,6 +4,7 @@ import { seed, allowInteraction, autosave, cheer, findWork, invite, mode, receip
 import { components } from './components.js';
 import { localGuide, toolAllowed } from './localGuide.js';
 import { artUrl, newId } from './shared.js';
+import { replayData } from './replay.js';
 
 let database;
 const urls = new Map();
@@ -47,7 +48,8 @@ function dispatch(store, role, path, data, kind) {
     for (const notice of next.notices) if (notice.to === role && notice.workId === data.workId) notice.read = true;
     return { ok: true };
   });
-  const [, id, action] = path.match(/^\/api\/works\/([\w-]+)\/(draft|cheer|save|guide|generate)$/) || [];
+  const [, id, action] = path.match(/^\/api\/works\/([\w-]+)\/(draft|cheer|save|guide|generate|replay)$/) || [];
+  if (action === 'replay') return replayData(findWork(state, id));
   if (id) allowInteraction(findWork(state, id), role);
   if (action === 'draft') return autosave(store, role, id, data);
   if (action === 'cheer') return cheer(store, role, id, data);

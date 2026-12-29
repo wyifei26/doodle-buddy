@@ -10,6 +10,8 @@ Draw together one turn at a time. A parent starts a drawing in the **parent stud
 
 Each studio has its own HTML entry, React entry and saved navigation. The artist entry excludes the parent invitation, review, settings and device-management components.
 
+The [one-page update with screenshots](docs/Doodle-Buddy-Update.docx) shows a child and parent drawing a rainbow over a cabin.
+
 ## Display settings
 
 Open the gear on the home screen or in either studio. The interface starts in Simplified Chinese. Choose English, adjust interface size (90–110%) and font size (90–130%), or reset all three. Changes apply immediately to tabs in the same browser on this origin. Family permissions are saved separately.
@@ -46,19 +48,35 @@ For separate physical devices, serve the Node app at the root of a shared HTTPS 
 
 1. As **Mom**, open **New activity**. Choose **Magic Castle** or **Custom theme**. Edit the invitation, optionally record and replay a voice note, then select **Send invitation**. Drawing tips use the child’s age, interests and time available.
 2. In the **artist studio**, look for **New from Mom**. Open the invitation in **Messages**. Choose **Stickers**, then tap a picture or choose **Make my own**. Try “a pink castle and a whale with rainbow wings.” Choose **Ask me a question** to add details, then **Make stickers**. Drag each sticker separately and use the size and rotation sliders.
-3. Choose **Brush** to draw. Try the colors, brush sizes, eraser and undo. **Help me** offers a hint on request. **Tell a story** lets you write or record a note. The canvas saves automatically. **Save** finishes a turn, **Show Mom and Dad** shares it, and **Pass it on** asks a parent to take a turn.
-4. In the **parent studio**, choose **Dad**. Open the message and select the dragon in **Stickers**. Under **Layers**, add a **Brush layer**. Draw, choose **Tell a story** to record a reply, then use **Pass it on** to send the drawing back to the child.
-5. Return to the **artist studio** and open **Our story** to hear the reply and keep drawing. Save and reload, then open **Gallery** to revisit the drawing and **Our story** to see earlier turns.
+3. Choose **Brush** and tap **More** to see all nine brushes. Try a crayon path and a rainbow above the castle. Under the picture, choose **Draw here**, move the heart to the sky and pick **What could go here?** Add an optional story or voice note and choose **Send to parents**.
+4. In the **parent studio**, open the message and look for the pin. Try **Cheer → Pin to the drawing** to comment on the rainbow. Use **Stars** to draw a trail in the sky. Choose **Draw here** to mark the next spot or use **Pass it on** to return the drawing without a pin.
+5. In the **artist studio**, open **Replay** to see both turns. Use the thumbnails to compare the two pictures. Open **Our story** to revisit earlier pins, comments and recordings.
 6. In **Settings**, either parent can control free drawing, stickers, hints and sticker requests per drawing. Each successful request counts once, including requests that produce multiple stickers. Failures do not count. Reloading or lowering the limit keeps the current count. Existing drawings remain available.
 
 ## Live drawing and encouragement
 
 The canvas and drawing tools share one screen. Open **Layers**, **Tell a story** or **Our story** when needed. Choose **Done** to return to drawing. Parents can open **Parent tools** for settings, new activities and turn reviews.
 
-Open the parent and artist URLs on two paired devices or in two tabs. Open the same drawing in both. Parents can send an emoji or sticker from **Cheer on your artist**, or use **Record voice comment**, preview it, then **Send voice comment**. Choose **Cheer** below the canvas to open these controls. A pop-up floats over the paper without intercepting the pen. Open **Our story** to play voice comments. Cheers stay separate from the image, story turns and AI reviews.
+Open the same drawing in both studios. **Draw here** lets either artist invite the other to draw, guess or suggest an idea. Tap the picture, drag the heart or use the arrow keys to move it. The pin stays at a position on the paper even if a sticker moves. It clears as the next artist draws and stays available in **Our story**. The saved picture contains only the artwork.
+
+Parents can use **Cheer** for a reaction, a short message (up to 120 characters) or a voice comment. Use **Pin to the drawing** to point to a detail. The pop-up lets the child keep drawing. A cheer leaves the drawing revision, turn count and reviews unchanged.
+
+### Brush styles and layers
+
+**More** opens Pen, Crayon, Watercolor, Stars, Pencil, Marker, Rainbow pen, Bubbles and Glow. The previews follow the selected color and size. Pick a brush from the library to put it on the quick strip. **Layers** also has a continuous size slider.
+
+Each artist draws on their own ink layers. The desk creates a layer for the first stroke when needed. Erasing, hiding or deleting someone else’s ink is blocked. Older drawings with unattributed lines keep those lines on a separate layer. Stickers remain shared.
+
+### Turn replay
+
+Open **Replay** above the drawing or inside **Our story**. Drag the playhead, jump between turns or change speed (0.5×, 1× or 2×). A thumbnail jumps to the finished picture for that turn. Voice notes play on request and pause the animation. If reduced motion is enabled, playback starts paused.
+
+Replay reconstructs visible strokes, eraser marks and saved sticker positions. The timing is condensed. Intermediate sticker drags and undone marks are omitted. Older turns with a preview appear as still pictures. Invitations and unfinished drafts do not appear as separate turns. Each new turn stores the changes to the visible artwork, with a starting snapshot when needed. The studios fetch these records only when someone opens a replay.
+
+### Saving and sharing
 
 - The app saves after 900 ms of inactivity. During continuous drawing it saves at the next pause between strokes after 5 seconds. Wait for **Autosaved** before closing the browser. Changing parent profiles or leaving the drawing within the app flushes pending edits. Unsent story notes and recordings still require an explicit save or send.
-- **Save**, **Pass it on** and **Show Mom and Dad** create reviewed turns. Drafts do not create turns or send images for online review. Save before handing the brush to someone else to retain your own turn review. If someone else edits a draft, their comparison starts from the drawing they saw.
+- **Save** finishes a changed drawing. **Show Mom and Dad**, **Pass it on** and a sent **Draw here** invitation also create reviewed turns. Drafts do not create turns or send images for online review. Save before handing the brush to someone else to retain your own turn review. If someone else edits a draft, their comparison starts from the drawing they saw.
 - Updates arrive after a completed edit. Node uses server-sent events for clients on the same private server. The static Pages build uses IndexedDB and BroadcastChannel within one browser profile and origin. It does not sync separate devices.
 - Take turns drawing. Parents can cheer while the child draws. If two people edit the same revision, the second writer can download a PNG before reloading. There is no automatic merge. Temporary failures show a retry button.
 
@@ -102,11 +120,11 @@ npx playwright install chromium
 npm run test:e2e
 # Alternatively, use an installed Chrome browser.
 DOODLE_BROWSER_CHANNEL=chrome npm run test:e2e
-# Run the two-tab workflow against a local Pages build.
+# Check both studios, the brush library, pinned prompts and replay on a local Pages build.
 DOODLE_TEST_PAGES=1 DOODLE_BROWSER_CHANNEL=chrome npm run test:e2e
 ```
 
-Browser tests use an isolated family directory and a simulated microphone. They cover login, pairing, revocation, access control, invitations, mouse and touch drawing, stickers, permissions, retries, persistence and turn reviews. Speech selection and online services use test doubles. Real voice availability and live model responses depend on the device and account.
+Browser tests use an isolated family directory and a simulated microphone. They cover login, pairing, revocation, access control, invitations, mouse and touch drawing, stickers, permissions, retries, persistence and turn reviews. They also compare ink after reload and replay, pass pins between tabs and check the controls on small screens in both languages. Speech selection and online services use test doubles. Real voice availability and live model responses depend on the device and account.
 
 ## GitHub Pages
 

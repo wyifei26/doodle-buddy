@@ -437,6 +437,7 @@ test('Shared gallery, messages and canvas controls keep their destinations acros
 });
 
 test('Drafts, stickers, voice comments and study results update across tabs', async ({ page, context }) => {
+  test.slow();
   const kid = await context.newPage();
   const button = (tab, name) => tab.getByRole('button', { name, exact: true });
   await openParent(page);
@@ -478,10 +479,10 @@ test('Drafts, stickers, voice comments and study results update across tabs', as
   await page.getByLabel('Parent interaction').selectOption('solo');
   await button(page, 'Send invitation').click();
   await expect(page.getByRole('heading', { name: 'Solo drawing' })).toBeVisible();
-  await expect(page.locator('.cheer-bar, .tools-three, .finish')).toHaveCount(0);
+  await expect(page.locator('.cheer-bar, .tools-three, .finish, .marker-link, .cheer-link')).toHaveCount(0);
   await button(kid, 'Gallery').click();
   await kid.getByRole('button', { name: /Magic Castle/ }).first().click();
-  await expect(kid.locator('.share, .finish .primary')).toHaveCount(0);
+  await expect(kid.locator('.share, .finish .primary, .marker-link')).toHaveCount(0);
   await expect(button(kid, 'Save drawing')).toBeVisible();
   await line(kid);
   await button(kid, 'Gallery').click();
@@ -505,10 +506,14 @@ test('Transient autosave failure keeps the ink and stale drafts never overwrite 
   await expect(page.getByRole('alert')).toContainText('Network busy');
   await page.getByRole('button', { name: 'Retry autosave' }).click();
   await expect(page.locator('.sync')).toHaveText('Autosaved');
+  // A competing artist can add ink but cannot delete Mom's protected layer.
+  const original = (await family(request, 'mom')).works.find(w => w.id === id).draft.layers;
+  const competing = [...original, { id: 'dad', name: 'Brush layer 2', type: 'ink', visible: true, owner: 'dad',
+    strokes: [{ tool: 'pen', width: 8, color: '#123456', points: [[40, 20]] }] }];
   await page.route('**/draft', async route => {
     const data = route.request().postDataJSON();
     const other = await request.post('/api/works/' + id + '/draft', {
-      headers: { 'X-Doodle-Role': 'dad' }, data: { ...data, layers: [], key: 'competing' },
+      headers: { 'X-Doodle-Role': 'dad' }, data: { ...data, layers: competing, key: 'competing' },
     });
     expect(other.status()).toBe(200);
     await route.continue();
@@ -517,7 +522,7 @@ test('Transient autosave failure keeps the ink and stale drafts never overwrite 
   await expect(page.getByRole('alert')).toContainText('Someone updated');
   await expect(page.getByRole('button', { name: 'Download my drawing' })).toBeVisible();
   await expect(drawing(page).locator('canvas')).toHaveCount(1);
-  expect((await family(request, 'mom')).works.find(w => w.id === id).draft.layers).toEqual([]);
+  expect((await family(request, 'mom')).works.find(w => w.id === id).draft.layers).toEqual(competing);
 });
 
 test('Separate devices require pairing and a child cannot unlock parent tools', async ({ browser, page }) => {
@@ -656,6 +661,257 @@ test('Drawing and sticker tools fit the viewport without page scrolling', async 
         expect(board.width).toBeGreaterThan(170);
         expect(board.width / board.height).toBeCloseTo(4 / 3, 2);
       }
+    }
+  }
+});
+
+async function brush(page, name) {
+  await deskButton(page, 'All brushes');
+  const library = page.getByRole('dialog', { name: 'All brushes' });
+  await expect(library.locator('canvas')).toHaveCount(9);
+  await library.getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+}
+
+// A compact pixel signature lets a test compare ink across reloads and turns
+// without putting long data URLs into a failing test report.
+const pixels = container => container.locator('canvas').evaluateAll(nodes => nodes.map(canvas => {
+  // Repeated readback on the live canvas can itself switch Chromium from
+  // GPU to software rendering in the middle of a test.
+  const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d', { willReadFrequently: true });
+  copy.drawImage(canvas, 0, 0);
+  const bytes = copy.getImageData(0, 0, canvas.width, canvas.height).data;
+  return new Uint32Array(bytes.buffer).reduce((value, pixel) => Math.imul(value, 31) + pixel | 0, 0);
+}));
+
+async function arc(page, path, steps = 26) {
+  const box = await drawing(page).boundingBox();
+  for (let i = 0; i <= steps; i++) {
+    const [x, y] = path(i / steps);
+    await page.mouse.move(box.x + box.width * x / 800, box.y + box.height * y / 600);
+    if (!i) await page.mouse.down();
+  }
+  await page.mouse.up();
+}
+
+async function figure(page, name) {
+  if (process.env.DOODLE_SCREENSHOTS) await page.getByRole('dialog').screenshot({
+    animations: 'disabled', path: join(process.env.DOODLE_SCREENSHOTS, `${name}.png`),
+  });
+}
+
+test('Material brushes draw distinct marks, survive undo and reload, and match the replay', async ({ page }) => {
+  test.slow();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openParent(page);
+  await page.getByLabel('Activity name').fill('Nine brush samples');
+  await deskButton(page, 'Send invitation');
+  await expect(drawing(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Replay' })).toBeDisabled();
+  const names = ['Pen', 'Crayon', 'Watercolor', 'Stars', 'Pencil', 'Marker', 'Rainbow pen', 'Bubbles', 'Glow'];
+  await deskButton(page, 'Bold brush tip');
+  const signatures = new Set();
+  for (const [i, name] of names.entries()) {
+    await brush(page, name);
+    const before = await pixels(drawing(page));
+    await arc(page, t => [90 + t * 620, 58 + i * 61 + 16 * Math.sin(t * Math.PI * 3)], 18);
+    const after = await pixels(drawing(page));
+    expect(after, name).not.toEqual(before);
+    signatures.add(after[0]);
+  }
+  expect(signatures.size).toBe(names.length);
+  await snapshot(page, 'brush-samples');
+  await deskButton(page, 'All brushes');
+  await figure(page, 'brush-library');
+  await done(page);
+  await deskButton(page, 'Undo');
+  const undone = await pixels(drawing(page));
+  await deskButton(page, 'Redo');
+  expect(await pixels(drawing(page))).not.toEqual(undone);
+  await deskButton(page, 'Save drawing');
+  await expect(page.getByRole('button', { name: 'Replay' })).toBeEnabled();
+  const saved = await pixels(drawing(page));
+  await page.reload();
+  await expect(drawing(page)).toBeVisible();
+  expect(await pixels(drawing(page))).toEqual(saved);
+  await deskButton(page, 'Replay');
+  await page.getByRole('slider', { name: 'Replay position' }).press('End');
+  await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible();
+  expect(await pixels(page.locator('.replay-frame'))).toEqual(saved);
+  await done(page);
+  await deskButton(page, 'Crayon');
+  await line(page, 'touch');
+  await expect(page.locator('.sync')).toHaveText('Autosaved');
+  const live = await pixels(drawing(page));
+  expect(live).not.toEqual(saved);
+  await page.reload();
+  await expect(drawing(page)).toBeVisible();
+  expect(await pixels(drawing(page))).toEqual(live);
+});
+
+test('Creative relay passes a pin both ways, protects ink and replays two saved turns', async ({ page, context }) => {
+  test.slow();
+  const kid = await context.newPage();
+  await kid.emulateMedia({ reducedMotion: 'reduce' });
+  await openParent(page);
+  await pairChild(page, kid);
+  await page.getByRole('button', { name: /Forest Cabin/ }).click();
+  await page.getByLabel('Activity name').fill('Rainbow Cabin');
+  await deskButton(page, 'Send invitation');
+  await kid.getByRole('button', { name: /Rainbow Cabin/ }).first().click();
+  await deskButton(kid, 'Stickers · AI stickers');
+  await deskButton(kid, 'Add Forest Cabin');
+  for (let i = 0; i < 4; i++) await kid.getByLabel('Sticker size').press('PageUp');
+  await deskButton(kid, 'Brush · Free draw');
+  await deskButton(kid, 'Crayon');
+  await deskButton(kid, 'Leaf green');
+  await deskButton(kid, 'Bold brush tip');
+  await arc(kid, t => [95 + 610 * t, 465 - 18 * Math.sin(5 * Math.PI * t)]);
+  await brush(kid, 'Rainbow pen');
+  await deskButton(kid, 'Grape purple');
+  await arc(kid, t => [400 - 277 * Math.cos(Math.PI * t), 295 - 213 * Math.sin(Math.PI * t)], 48);
+  await expect(kid.locator('.sync')).toHaveText('Autosaved');
+  const artistsInk = await pixels(drawing(kid));
+  await expect.poll(() => pixels(drawing(page))).toEqual(artistsInk);
+  await expect(kid.getByRole('button', { name: 'Replay' })).toBeDisabled();
+  await deskButton(kid, 'Draw here');
+  const target = tab => tab.getByRole('button', { name: 'Choose a spot on the drawing.' });
+  const box = await target(kid).boundingBox();
+  await target(kid).click({ position: { x: box.width * .73, y: box.height * .39 } });
+  await target(kid).press('ArrowLeft');
+  await deskButton(kid, 'What could go here?');
+  await figure(kid, 'spot-picker');
+  await kid.getByText('Add a story or voice note').click();
+  await kid.getByLabel('Story note (optional)').fill('What would you put under the rainbow?');
+  const position = await kid.locator('.spot-picker .spot').getAttribute('style');
+  await deskButton(kid, 'Send to parents');
+  const mark = tab => tab.locator('.paper-edge > .spot:has(.handoff-prompt)');
+  await expect(mark(page)).toHaveText(/What could go here/);
+  await expect(mark(page)).toHaveAttribute('style', position);
+  await page.bringToFront();
+  if (process.env.DOODLE_SCREENSHOTS) await expect(page.locator('.toast')).toHaveCount(0, { timeout: 9000 });
+  await snapshot(page, 'received-prompt');
+  await deskButton(page, 'Cheer');
+  await deskButton(page, 'Pin to the drawing');
+  await target(page).click({ position: { x: 50, y: 85 } });
+  await page.getByLabel('Written cheer').fill('I love those colors!');
+  await deskButton(page, 'Send encouragement');
+  await expect(kid.locator('.pinned-cheer')).toContainText('I love those colors!');
+  await done(page);
+  await deskButton(page, 'Eraser');
+  const beforeErase = await pixels(drawing(page));
+  await drawing(page).click({ position: { x: 150, y: 230 } });
+  await expect(page.getByText('The other artist’s lines are protected.')).toBeVisible();
+  expect(await pixels(drawing(page))).toEqual(beforeErase);
+  await deskButton(page, 'Stars');
+  await deskButton(page, 'Bold brush tip');
+  await deskButton(page, 'Sunny yellow');
+  await arc(page, t => [209 + t * 380, 228 - 84 * Math.sin(t * Math.PI)]);
+  await expect(mark(page)).toHaveCount(0);
+  await deskButton(page, 'Eraser');
+  await line(page);
+  const both = await pixels(drawing(page));
+  expect(both).toHaveLength(2);
+  expect(both[0]).toBe(artistsInk[0]);
+  await deskButton(page, 'Draw here');
+  await page.getByText('Add a story or voice note').click();
+  await page.getByLabel('Story note (optional)').fill('I added a trail of stars. Where does it lead?');
+  await deskButton(page, 'Send to artist');
+  await expect(mark(kid)).toHaveText(/Draw here with me/);
+  await expect(kid.locator('.pinned-cheer')).toHaveCount(0);
+  await kid.bringToFront();
+  await expect.poll(() => pixels(drawing(kid))).toEqual(both);
+  await deskButton(kid, 'Our story');
+  await expect(kid.locator('.timeline li')).toHaveCount(3);
+  await expect(kid.locator('.cheer-log')).toContainText('I love those colors!');
+  await kid.getByText('See this spot').click();
+  await expect(kid.locator('.cheer-log .spot')).toHaveCount(1);
+  await kid.getByRole('dialog').getByRole('button', { name: 'Replay' }).click();
+  await expect(kid.getByText('Turn 1 of 2')).toBeVisible();
+  await deskButton(kid, 'Turn 1 · Artist');
+  await expect(kid.locator('.replay-frame .spot')).toHaveAttribute('style', position);
+  expect(await pixels(kid.locator('.replay-frame'))).toEqual(artistsInk);
+  await deskButton(kid, 'Next turn');
+  await expect(kid.getByText('Turn 2 of 2')).toBeVisible();
+  await deskButton(kid, 'Previous turn');
+  await deskButton(kid, 'Playback speed 1×');
+  await deskButton(kid, 'Play');
+  await expect(kid.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await deskButton(kid, 'Pause');
+  await deskButton(kid, 'Restart replay');
+  await expect(kid.getByRole('slider', { name: 'Replay position' })).toHaveValue('0');
+  await deskButton(kid, 'Turn 2 · Mom');
+  await expect(kid.locator('.replay-notes')).toContainText('trail of stars');
+  expect(await pixels(kid.locator('.replay-frame'))).toEqual(both);
+  await figure(kid, 'family-replay');
+  await done(kid);
+  expect(await pixels(drawing(kid))).toEqual(both);
+  await page.bringToFront();
+  await deskButton(page, 'Replay');
+  await deskButton(page, 'Playback speed 1×');
+  await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible({ timeout: 16000 });
+  expect(await pixels(page.locator('.replay-frame'))).toEqual(both);
+  await done(page);
+  await kid.bringToFront();
+  await kid.reload();
+  await expect(mark(kid)).toHaveText(/Draw here with me/);
+  expect(await pixels(drawing(kid))).toEqual(both);
+  await kid.setViewportSize({ width: 375, height: 667 });
+  await snapshot(kid, 'phone-artist');
+  await deskButton(kid, 'Replay');
+  await deskButton(kid, 'Turn 2 · Mom');
+  await snapshot(kid, 'phone-replay');
+  await done(kid);
+  await deskButton(kid, 'Crayon');
+  await line(kid, 'touch');
+  const later = await pixels(drawing(kid));
+  expect(later[0]).not.toBe(artistsInk[0]);
+  expect(later[1]).toBe(both[1]);
+});
+
+test('Creative relay controls fit compact screens in both languages and voice stays optional', async ({ page }) => {
+  test.slow();
+  await openParent(page);
+  await deskButton(page, 'Send invitation');
+  await deskButton(page, 'Stars');
+  await drawing(page).click();
+  await deskButton(page, 'Draw here');
+  await page.getByText('Add a story or voice note').click();
+  await record(page, 'Record story');
+  await deskButton(page, 'Send to artist');
+  await deskButton(page, 'Replay');
+  const voice = page.locator('.replay audio');
+  await expect(voice).toHaveJSProperty('paused', true);
+  await voice.evaluate(element => element.play());
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await done(page);
+  const sizes = [[1280, 720], [390, 844], [320, 568], [568, 320], [844, 390]];
+  for (const zh of [false, true]) {
+    if (zh) {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await deskButton(page, 'Display settings');
+      await deskButton(page, 'Increase Interface size');
+      for (let i = 0; i < 3; i++) await deskButton(page, 'Increase Font size');
+      await deskButton(page, '中文');
+      await deskButton(page, '完成');
+    }
+    const dialogs = zh ? ['全部笔刷', '定点接画', '加油', '回放'] : ['All brushes', 'Draw here', 'Cheer', 'Replay'];
+    for (const name of dialogs) {
+      await deskButton(page, name);
+      if (name === dialogs[2]) await deskButton(page, zh ? '标在画上' : 'Pin to the drawing');
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const result = await page.getByRole('dialog').evaluate(dialog => {
+          const box = dialog.getBoundingClientRect();
+          const panel = dialog.querySelector('.desk-content');
+          return [box.x, box.y, innerWidth - box.right, innerHeight - box.bottom,
+            panel.clientWidth - panel.scrollWidth, dialog.clientWidth - dialog.scrollWidth].map(n => Math.round(Math.min(0, n + 1)));
+        });
+        expect.soft(result, [name, width, height].join(' ')).toEqual([0, 0, 0, 0, 0, 0]);
+        if (name === dialogs[3]) await expect(page.locator('.player-controls .primary')).toBeInViewport({ ratio: .95 });
+        if (width === 320 || width === 568) await snapshot(page, `${name}-${width}`);
+      }
+      await deskButton(page, name === dialogs[1] ? (zh ? '取消' : 'Cancel') : (zh ? '完成' : 'Done'));
     }
   }
 });
