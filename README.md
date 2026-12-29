@@ -10,7 +10,7 @@ Draw together one turn at a time. A parent starts a drawing in the **parent stud
 
 Each studio has its own HTML entry, React entry and saved navigation. The artist entry excludes the parent invitation, review, settings and device-management components.
 
-The [one-page update with screenshots](docs/Doodle-Buddy-Update.docx) shows a child and parent drawing a rainbow over a cabin.
+The [illustrated guide to the update](docs/Doodle-Buddy-Update.docx) compares all nine brushes and follows one drawing from the child’s first question to the parent’s reply and the replay of both turns.
 
 ## Display settings
 
