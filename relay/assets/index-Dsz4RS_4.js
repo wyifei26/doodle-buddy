@@ -1,1 +1,0 @@
-import{r as e,t}from"./access-DK6F6OMH.js";import{o as n,t as r}from"./main-CPmfygTM.js";var i=t(),a=e();(0,i.createRoot)(document.querySelector(`#root`)).render((0,a.jsx)(n,{studio:`child`,children:(0,a.jsx)(r,{studio:`child`})}));
