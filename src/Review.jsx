@@ -56,12 +56,12 @@ export function Review({ family, role, initial, turn, onOpen, onRefresh, onLock,
         </button>)}</div>
         <details className="rubric"><summary>{t('How scoring works')}</summary>
           {dimensions.map(([key, title, rules]) => <div key={key}><strong>{t(title)}</strong>{rules.map((rule, score) => <small key={score}>{score} · {t(rule)}</small>)}</div>)}
-          <small>{t('Continuity starts on the second turn. Missing or ambiguous evidence is marked unclear. This experimental rubric cannot measure a child’s ability.')}</small>
+          <small>{t("Continuity starts on the second turn. Missing or ambiguous evidence is marked unclear. This experimental rubric cannot measure a child's ability.")}</small>
         </details>
       </aside>
       {!report ? <div className="panel empty-review"><BookOpen size={36}/><h2>{event ? t('No review for this earlier turn') : t('Waiting for the first turn')}</h2><p>{event ? t('Your drawing and notes are safe. Save a new turn to compare the changes.') : t('An invitation starts the activity. Make a drawing and save it to see the first review.')}</p></div> :
         <article className="panel report">
-          <div className="report-heading"><h2><ScanEye size={21}/>{t(roles[event.actor])}{t('’s turn')}</h2><span className="badge">{pending ? t('Reviewing…') : report.source === 'online' ? t('Online AI · Preview') : t('Local rules · Preview')}</span></div>
+          <div className="report-heading"><h2><ScanEye size={21}/>{t(roles[event.actor])}{t("'s turn")}</h2><span className="badge">{pending ? t('Reviewing…') : report.source === 'online' ? t('Online AI · Preview') : t('Local rules · Preview')}</span></div>
           <div className="comparison">{[[event.start,'Before'],[event.preview,'After']].map(([src, label]) => <figure key={label}>
             {src ? <img src={src} alt={t(label) + t(' canvas')}/> : <span>{t('Image unavailable')}</span>}<figcaption>{t(label)}</figcaption></figure>)}</div>
           {previous?.note && <p className="turn-note">{t('Previous turn ·')} {t(roles[previous.actor])} {t('said “')}{previous.id === 'seed-story' ? t.preset(previous.note) : previous.note}”</p>}

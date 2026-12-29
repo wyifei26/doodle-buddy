@@ -61,7 +61,7 @@ export function StudioAccess({ studio, children }) {
         <h1>{child ? t('Artist studio') : t('Parent studio')}</h1>
         <p>{child ? t('Ask a parent for a code. They can find it under Pair device in the parent studio.') :
           setup ? t('Create a password for Mom and Dad. Use at least 12 characters and keep it private.') :
-          t('Sign in to start an activity or pair your child’s device.')}</p>
+          t("Sign in to start an activity or pair your child's device.")}</p>
         <label>{child ? t('Pairing code') : setup ? t('Create parent password') : t('Parent password')}
           <input name="password" required type={child ? 'text' : 'password'} minLength={child ? 6 : 12}
             maxLength={child ? 6 : 256} pattern={child ? '[0-9]{6}' : undefined} inputMode={child ? 'numeric' : undefined}

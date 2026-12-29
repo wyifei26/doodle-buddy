@@ -79,7 +79,7 @@ export async function localApi(role, path, data, kind) {
     const request = records.get('state');
     let result;
     transaction.oncomplete = () => resolve(result);
-    transaction.onabort = () => reject(transaction.error || new Error('Could not save your family’s drawings.'));
+    transaction.onabort = () => reject(transaction.error || new Error("Could not save your family's drawings."));
     request.onsuccess = () => {
       try {
         const state = request.result ? englishDefaults(request.result) : seed();

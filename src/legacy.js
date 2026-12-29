@@ -1,4 +1,4 @@
-import { themes } from './shared.js';
+import { firstStory, themes } from './shared.js';
 
 // Only translate preset copy. Never send saved drawings or family messages to a translator.
 const oldThemes = {
@@ -31,7 +31,7 @@ export function englishDefaults(state) {
         event.note = work.invitation;
       }
       if (event.id === 'seed-story' && event.note === '我画了森林里的小屋。下次想给它画一个小花园！') {
-        event.note = 'I drew a cabin in the woods. Next time I’ll give it a little garden!';
+        event.note = firstStory;
       }
     }
     for (const layer of work.layers) {

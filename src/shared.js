@@ -1,10 +1,11 @@
 export const roles = { mom: 'Mom', dad: 'Dad', child: 'Artist' };
+export const firstStory = "I drew a cabin in the woods. Next time I'll give it a little garden!";
 export const avatars = { mom: '👩🏻', dad: '👨🏻', child: '🧒🏻' };
 export const themes = [
-  { title: 'Magic Castle', art: 'castle', detail: 'Draw a castle and a secret garden', starter: 'Let’s draw the castle of your dreams!' },
-  { title: 'Ocean Quest', art: 'whale', detail: 'Find friends under the sea', starter: 'Who lives under the sea? Draw a friend you’d like to meet!' },
+  { title: 'Magic Castle', art: 'castle', detail: 'Draw a castle and a secret garden', starter: "Let's draw the castle of your dreams!" },
+  { title: 'Ocean Quest', art: 'whale', detail: 'Find friends under the sea', starter: "Who lives under the sea? Draw a friend you'd like to meet!" },
   { title: 'Space Trip', art: 'rocket', detail: 'Fly past planets and meet aliens', starter: 'Hop in a rocket! Which star will you visit?' },
-  { title: 'Forest Cabin', art: 'home', detail: 'Draw a cozy woodland home', starter: 'There’s a cabin in the woods. Who lives inside?' },
+  { title: 'Forest Cabin', art: 'home', detail: 'Draw a cozy woodland home', starter: "There's a cabin in the woods. Who lives inside?" },
 ];
 export const reactions = { heart: '🩷', clap: '👏', wow: '🤩', star: 'star', rainbow: 'rainbow', bunny: 'bunny' };
 // These stable keys are shared by the two studios, the server and the Pages store.

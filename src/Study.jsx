@@ -42,6 +42,6 @@ export function Study({ works }) {
       <tbody>{['Activities', 'Drawing seconds', 'Artist strokes', 'Brush colors', 'Stickers added', 'Artist stories', 'Parent cheers', 'Originality', 'Elaboration'].map((label, i) =>
         <tr key={label}><th scope="row">{t(label)}</th><td>{together[i]}</td><td>{solo[i]}</td></tr>)}</tbody>
     </table>
-    <small>{t('Counts are averages per assigned activity, including activities with no edits. Drafts count. Drawing seconds measure brush and eraser contact only. Undo and redo add no strokes. Cheers include voice comments. Originality and elaboration show the average out of 2 per rated child turn, with the number rated in parentheses. A dash means no data. These exploratory measures cannot establish a child’s ability or a causal effect.')}</small>
+    <small>{t("Counts are averages per assigned activity, including activities with no edits. Drafts count. Drawing seconds measure brush and eraser contact only. Undo and redo add no strokes. Cheers include voice comments. Originality and elaboration show the average out of 2 per rated child turn, with the number rated in parentheses. A dash means no data. These exploratory measures cannot establish a child's ability or a causal effect.")}</small>
   </details>;
 }

@@ -3,6 +3,8 @@ import { test, expect } from '@playwright/test';
 test('Display settings default to Chinese and follow the user across studios', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByText('我是小画家')).toBeVisible();
+  await expect(page.getByText('我是家长')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('本地演示');
   const button = name => page.getByRole('button', { name, exact: true });
   await button('显示设置').click();
   await button('English').click();
@@ -13,7 +15,10 @@ test('Display settings default to Chinese and follow the user across studios', a
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
   await expect(page.locator('body')).toHaveCSS('zoom', '1.1');
   await expect(page.locator('html')).toHaveCSS('font-size', '17.6px');
-  await page.getByText('I’m an artist').click();
+  await expect(page.getByText("Who's here today?")).toBeVisible();
+  await expect(page.getByText("I'm a parent")).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('Local demo');
+  await page.getByText("I'm an artist").click();
   await button('Display settings').click();
   await button('Reset').click();
   await button('完成').click();

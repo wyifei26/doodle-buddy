@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { themes } from './shared.js';
+import { firstStory, themes } from './shared.js';
 import messages from './zh.json';
 
 const key = 'doodle-display-v1';
@@ -31,11 +31,16 @@ const zh = Object.assign(text => {
 const presets = new Set([
   ...themes.flatMap(theme => [theme.title, theme.starter]),
   'My First Drawing', 'Draw a new friend for the cabin in the woods!',
-  'I drew a cabin in the woods. Next time I’ll give it a little garden!',
+  firstStory,
   'Draw anything you can imagine!',
 ]);
-en.preset = en;
-zh.preset = text => presets.has(text) ? zh(text) : text;
+function preset(text, translate) {
+  // Match older built-in wording without changing a family's own punctuation.
+  const key = typeof text === 'string' ? text.replaceAll('\u2019', "'") : text;
+  return presets.has(key) ? translate(key) : text;
+}
+en.preset = text => preset(text, en);
+zh.preset = text => preset(text, zh);
 
 let display;
 function apply(next) {

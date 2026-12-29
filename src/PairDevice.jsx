@@ -45,10 +45,10 @@ export function PairDevice({ role, disabled }) {
   return <>
     <button disabled={disabled} onClick={() => { setOpen(true); dialog.current.showModal(); }}><Link2/>{t('Pair device')}</button>
     <dialog className="pair" ref={dialog} aria-labelledby="pair-title" onClose={() => { setOpen(false); setCount(null); setPairing(null); setError(''); setRevoked(false); }}>
-      <div className="section-title"><h2 id="pair-title">{t('Pair an artist’s device')}</h2>
+      <div className="section-title"><h2 id="pair-title">{t("Pair an artist's device")}</h2>
         <button aria-label={t('Close pairing')} onClick={() => dialog.current.close()}><X size={20}/></button>
       </div>
-      <p>{t('Open the artist studio on your child’s device and enter a one-time code.')}</p>
+      <p>{t("Open the artist studio on your child's device and enter a one-time code.")}</p>
       <strong>{url.href}</strong>
       {['127.0.0.1', 'localhost'].includes(url.hostname) && <small>{t('This address only works on this computer. Use a shared HTTPS address for another device.')}</small>}
       {pairing && <div role="status">

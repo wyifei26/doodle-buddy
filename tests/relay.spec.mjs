@@ -225,7 +225,7 @@ test('A family passes one drawing back and forth between independent studio URLs
   await deskButton(page, 'Our story');
   await expect(page.getByText('I drew a path home for the dragon.')).toBeVisible();
   await page.locator('details').last().locator('summary').click();
-  await expect(page.getByAltText('Artist’s drawing').last()).toBeVisible();
+  await expect(page.getByAltText("Artist's drawing").last()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await snapshot(page, 'mobile-relay');
   await page.setViewportSize({ width: 810, height: 1080 });
@@ -533,8 +533,8 @@ test('Separate devices require pairing and a child cannot unlock parent tools', 
   const client = kid.request;
   try {
     await page.goto('/');
-    await expect(page.getByRole('link', { name: /I’m an artist/ })).toHaveAttribute('href', './child/');
-    await page.getByRole('link', { name: /I’m a parent/ }).click();
+    await expect(page.getByRole('link', { name: /I'm an artist/ })).toHaveAttribute('href', './child/');
+    await page.getByRole('link', { name: /I'm a parent/ }).click();
     await expect(page).toHaveTitle(/Parent Studio/);
     await page.getByLabel('Parent password').fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
@@ -571,7 +571,7 @@ test('Separate devices require pairing and a child cannot unlock parent tools', 
     await done(page);
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('link', { name: /I’m a parent/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /I'm a parent/ })).toBeVisible();
     await page.goto('/parent/');
     await expect(page.getByLabel('Parent password')).toBeVisible();
   } finally { await kid.close(); }
@@ -801,7 +801,7 @@ test('Creative relay passes a pin both ways, protects ink and replays two saved 
   await deskButton(page, 'Eraser');
   const beforeErase = await pixels(drawing(page));
   await drawing(page).click({ position: { x: 150, y: 230 } });
-  await expect(page.getByText('The other artist’s lines are protected.')).toBeVisible();
+  await expect(page.getByText("The other artist's lines are protected.")).toBeVisible();
   expect(await pixels(drawing(page))).toEqual(beforeErase);
   await deskButton(page, 'Stars');
   await deskButton(page, 'Bold brush tip');

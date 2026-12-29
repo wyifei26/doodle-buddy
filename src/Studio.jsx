@@ -27,7 +27,7 @@ export function Timeline({ work, child, onReview, locked }) {
     {event.spot && event.preview && <SavedSpot spot={event.spot} preview={event.preview}/>}
     {event.observation && <div className="observation"><Sparkles size={17}/><p>{event.observation}</p><Speak compact text={event.observation}/></div>}
     {!child && event.assessment && <button className="see-review" disabled={locked} onClick={() => onReview(event.id)}><ScanEye size={16}/>{t('Review this turn')}</button>}
-    {event.preview && <details><summary>{t('See this drawing')}</summary><img src={event.preview} alt={`${t(roles[event.actor])}${t('’s drawing')}`} loading="lazy"/></details>}
+    {event.preview && <details><summary>{t('See this drawing')}</summary><img src={event.preview} alt={`${t(roles[event.actor])}${t("'s drawing")}`} loading="lazy"/></details>}
   </li>)}</ol></section>;
 }
 
@@ -198,7 +198,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
     setBusy(label);
     onLock(true);
     try { await action(); }
-    catch (problem) { setError(problem.message || t('That didn’t work. Please try again.')); }
+    catch (problem) { setError(problem.message || t("That didn't work. Please try again.")); }
     finally { operation.current = false; setBusy(''); onLock(false); }
   }
 
@@ -253,8 +253,8 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
         recognition.processLocally = true;
         const timer = setTimeout(() => { recognition.abort(); reject(new Error(t('I missed part of that. Try again or type your idea.'))); }, 18000);
         recognition.onresult = event => resolve(event.results[0][0].transcript);
-        recognition.onerror = event => reject(new Error(event.error === 'not-allowed' ? t('Microphone access denied. Type your idea instead.') : t('I couldn’t hear you. Record your idea or type it.')));
-        recognition.onend = () => { clearTimeout(timer); reject(new Error(t('I couldn’t hear you. Try typing instead.'))); };
+        recognition.onerror = event => reject(new Error(event.error === 'not-allowed' ? t('Microphone access denied. Type your idea instead.') : t("I couldn't hear you. Record your idea or type it.")));
+        recognition.onend = () => { clearTimeout(timer); reject(new Error(t("I couldn't hear you. Try typing instead."))); };
         try { recognition.start(); } catch (problem) { clearTimeout(timer); reject(problem); }
       });
       stageIdea(transcript.slice(0, 220), detail);
@@ -307,7 +307,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
   }
   const board = <Drawing layers={layers} mode={activeMode} selected={selected} style={style}
     locked={Boolean(busy || recording || !activeMode)} onSelect={setSelected}
-    separateInk={protectedLayer(current)} onProtected={() => onToast('The other artist’s lines are protected.')}
+    separateInk={protectedLayer(current)} onProtected={() => onToast("The other artist's lines are protected.")}
     onActive={active => { sync.setDrawing(active); setDragging(active); onLock(active); }}
     commitActive={stopping} onStroke={finishStroke} onMove={edit}/>;
   const transforms = current?.type === 'sticker' && permissions.ai && <div className="transforms">
@@ -320,7 +320,7 @@ export function Studio({ beforeLeave, parentTools, onReview, work, role, setting
               <button type="button" onClick={() => addInk()}><Plus size={18}/>{t('Brush layer')}</button>
               <label className="range">{t('Brush size')}<input type="range" min="2" max="45" value={style.width} onChange={event => setStyle({ ...style, width: Number(event.target.value) })}/></label>
             </>}
-            {layers.some(protectedLayer) && <small>{t('The other artist’s lines are protected.')}</small>}
+            {layers.some(protectedLayer) && <small>{t("The other artist's lines are protected.")}</small>}
             <ul>{[...layers].reverse().map(layer => <li key={layer.id}>
               <button type="button" className="layer-name" aria-pressed={selected === layer.id}
                 disabled={protectedLayer(layer)} onClick={() => chooseLayer(layer)}>

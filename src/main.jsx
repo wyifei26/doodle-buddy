@@ -118,7 +118,7 @@ export function Family({ studio, Invite, Review, Preferences, PairDevice }) {
     setView({ ...view, role: next });
   }
   async function leaveStudio() {
-    if (child && !pages && !window.confirm(t('Disconnect this device? You’ll need a new code to draw again.'))) return;
+    if (child && !pages && !window.confirm(t("Disconnect this device? You'll need a new code to draw again."))) return;
     if (!await mayLeave()) return;
     setLock(true);
     try {

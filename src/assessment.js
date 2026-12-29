@@ -5,7 +5,7 @@ export const dimensions = [
   ['elaboration', 'Elaboration', ['Adds no further detail', 'Shows a role, action or setting', 'Shows how or why something happens']],
   ['continuity', 'Continuity', ['Has no clear connection', 'Revisits a previous element', 'Answers a question or develops the story']],
 ];
-export const traceLabels = { idea: 'Artist’s idea', note: 'Story note', hint: 'Buddy’s hint', options: 'Sticker choices', stickers: 'Stickers provided' };
+export const traceLabels = { idea: "Artist's idea", note: 'Story note', hint: "Buddy's hint", options: 'Sticker choices', stickers: 'Stickers provided' };
 export const firstTurn = { score: 'na', evidence: 'This is the first turn. There is no earlier turn to build on.' };
 const unknown = evidence => ({ score: 'unclear', evidence });
 const result = (score, evidence) => ({ score, evidence });
@@ -114,7 +114,7 @@ export function localAssessment(work, layers, event) {
     const cue = [last.note, last.assessment?.summary].join(' ');
     const shared = terms(cue).find(word => contains([note, ...added, ...changed].join(' '), word));
     if (shared) {
-      const resolves = /\b(lost|missing|can’t find|cannot find)\b/i.test(cue) && /\b(?:home|find .+ way|shows? .+ way)\b/i.test(note);
+      const resolves = /\b(lost|missing|can['\u2019]t find|cannot find)\b/i.test(cue) && /\b(?:home|find .+ way|shows? .+ way)\b/i.test(note);
       const develops = resolves || (transformation && canonical(transformation[1]) === shared && note.includes(transformation[0]));
       assessment.continuity = result(develops ? 2 : 1, 'The last turn mentioned “' + shared + '”. ' + (contains(note, shared) ? 'This note says “' + clip(note) + '.”' : 'It appears again in the sticker edits.'));
     }

@@ -1,5 +1,5 @@
 import { cleanTrace, localAssessment } from './assessment.js';
-import { artUrl, blankLayers, brushes, H, newId, protectedInk, reactions, roles, spotCues, themes, W } from './shared.js';
+import { artUrl, blankLayers, brushes, firstStory, H, newId, protectedInk, reactions, roles, spotCues, themes, W } from './shared.js';
 import { recordTurn } from './replay.js';
 
 export class Problem extends Error {
@@ -18,7 +18,7 @@ export function seed() {
     notices: [], assets: {}, receipts: {},
     works: [{ id: 'first-doodle', title: 'My First Drawing', art: 'home', creator: 'mom', invitation: 'Draw a new friend for the cabin in the woods!', voice: null, used: 0, revision: 1, updated: stamp,
       layers: [{ id: 'seed-home', type: 'sticker', name: 'Forest Cabin', src: artUrl('home'), x: 400, y: 320, w: 480, rotation: 0, visible: true }, ...blankLayers('seed-ink')],
-      events: [{ id: 'seed-story', actor: 'child', kind: 'save', note: 'I drew a cabin in the woods. Next time I’ll give it a little garden!', voice: null, at: stamp, preview: null }], preview: null }],
+      events: [{ id: 'seed-story', actor: 'child', kind: 'save', note: firstStory, voice: null, at: stamp, preview: null }], preview: null }],
   };
 }
 
